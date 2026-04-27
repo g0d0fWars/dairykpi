@@ -1,0 +1,40 @@
+@import "tabulator-tables/dist/css/tabulator_simple.min.css";
+
+.report-table-host .tabulator {
+  border: 0;
+  background: transparent;
+  color: rgb(15 23 42);
+  font-size: 0.78rem;
+}
+
+.report-table-host .tabulator-header {
+  border-bottom: 1px solid rgb(226 232 240);
+  background: rgb(248 250 252);
+  color: rgb(15 23 42);
+  font-weight: 700;
+}
+
+.report-table-host .tabulator-col,
+.report-table-host .tabulator-cell {
+  border-right: 1px solid rgb(226 232 240);
+}
+
+.report-table-host .tabulator-row {
+  border-bottom: 1px solid rgb(241 245 249);
+  min-height: 1.55rem;
+}
+
+.report-table-host .tabulator-cell {
+  background: transparent;
+  padding: 0.28rem 0.55rem;
+  line-height: 1.15;
+}
+
+.report-table-host .tabulator-col .tabulator-col-content {
+  padding: 0.35rem 0.55rem;
+  line-height: 1.15;
+}
+
+.report-table-host .report-table-label-cell {
+  white-space: normal;
+}

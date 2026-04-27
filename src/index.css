@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  font-family:
+    "Segoe UI", "Segoe UI Variable", "Trebuchet MS", "Inter", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  --background: #f5f3eb;
+  --foreground: #1f2e20;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(145, 179, 95, 0.18), transparent 30%),
+    radial-gradient(circle at top right, rgba(224, 198, 129, 0.22), transparent 28%),
+    linear-gradient(180deg, #f7f5ef 0%, #f0ede3 100%);
+  color: var(--foreground);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+input[type="date"].calendar-only-input {
+  -webkit-user-select: none;
+  user-select: none;
+  caret-color: transparent;
+}
+
+input[type="date"].calendar-only-input::-webkit-datetime-edit,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-fields-wrapper,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-text,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-day-field,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-month-field,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-year-field {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input[type="date"].calendar-only-input::-webkit-datetime-edit-day-field:focus,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-month-field:focus,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-year-field:focus {
+  background-color: transparent;
+  color: inherit;
+  outline: none;
+}
+
+input[type="date"].calendar-only-input::-webkit-datetime-edit-day-field::selection,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-month-field::selection,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-year-field::selection,
+input[type="date"].calendar-only-input::-webkit-datetime-edit-text::selection {
+  background-color: transparent;
+  color: inherit;
+}
