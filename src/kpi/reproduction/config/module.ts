@@ -1,22 +1,20 @@
+import { createDashboardQueryOptions } from "@/shared/api/dashboard-query-options";
+import { fetchReproductionRecords } from "@/shared/api/fetch-reproduction-records";
 import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
-import { createDataModuleDefinition } from "@/shared/reporting/create-data-module-definition";
-import { fetchReproductionRecords } from "../api/fetch-records";
+import type { DashboardDataModuleDefinition } from "@/shared/reporting/module-definition";
 import { buildReproductionDashboardModel } from "../model/build-dashboard-model";
 import { buildReproductionTableConfig } from "../model/build-table-config";
 import type { ReproductionDashboardModel } from "../model/types";
 
-export const reproductionModuleDefinition = createDataModuleDefinition<
-  Awaited<ReturnType<typeof fetchReproductionRecords>>,
-  ReproductionDashboardModel
->({
+export const reproductionModuleDefinition = {
   id: "reproduction",
   title: "Репродукция стада",
   availability: "data" as const,
   createQuery(filters: DashboardFilters) {
-    return {
+    return createDashboardQueryOptions({
       queryKey: ["reproduction", filters.farm, filters.dateFrom, filters.dateTo] as const,
       queryFn: () => fetchReproductionRecords(filters),
-    };
+    });
   },
   buildModel({
     data,
@@ -31,4 +29,7 @@ export const reproductionModuleDefinition = createDataModuleDefinition<
     });
   },
   buildTableConfig: buildReproductionTableConfig,
-});
+} satisfies DashboardDataModuleDefinition<
+  Awaited<ReturnType<typeof fetchReproductionRecords>>,
+  ReproductionDashboardModel
+>;

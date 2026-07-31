@@ -7,10 +7,7 @@ export type DashboardExportModuleState = {
   isLoading: boolean;
 };
 
-export type DashboardExportModuleStateMap = Record<
-  string,
-  DashboardExportModuleState | undefined
->;
+export type DashboardExportModuleStateMap = Record<string, DashboardExportModuleState | undefined>;
 
 export function buildDashboardExportSheets({
   modules,

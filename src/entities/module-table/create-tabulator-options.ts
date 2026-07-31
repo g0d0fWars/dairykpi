@@ -1,108 +1,206 @@
 import {
-  formatMetricValue,
   getIndent,
   getLabelToneClassName,
   getRowToneClassName,
 } from "./formatters";
+import { formatMetricValue } from "./format-metric-value";
 import { getColumnSizing } from "./sizing";
-import type { ReportTableConfig, RowTone } from "@/shared/reporting/table-config";
+import {
+  doesReportTableRowMatchFilter,
+  doesReportTableValueMatchFilter,
+  type TableFilterState,
+} from "./table-filter";
+import { commitEditableValue, integerNumberEditor, isEditableValueCell } from "./editable-value";
+import { recalculateRollingEditableValues } from "./rolling-values";
+import type { TabulatorEditedCellComponent, TabulatorRowData } from "./tabulator-types";
+import type { ReportTableColumn, ReportTableConfig } from "@/shared/reporting/table-config";
 
-type PersistenceOptions = {
-  sort: boolean;
-  filter: boolean;
-  columns: readonly string[];
+const ROW_TONE_CLASSES = [
+  "report-table-row-section",
+  "report-table-row-emphasis",
+  "report-table-row-highlight",
+];
+const STATIC_COLUMN_HEADER_OPTIONS = {
+  headerSort: false,
+} as const;
+const VALUE_COLUMN_HEADER_OPTIONS = {
+  headerSort: false,
+} as const;
+
+type CreateTabulatorOptionsInput = {
+  tableFilter?: TableFilterState;
 };
 
-type TabulatorRowData = {
-  label: string;
-  unit: string;
-  __level: 0 | 1 | 2;
-  __tone: RowTone;
-  __indentSize: number;
-} & Record<string, string | number | null>;
-
-const ROW_BACKGROUND_CLASSES = ["bg-white", "bg-[#ffe08a]"];
-
-function buildTabulatorRows(config: ReportTableConfig): TabulatorRowData[] {
+function buildTabulatorRows(
+  config: ReportTableConfig,
+  { tableFilter }: CreateTabulatorOptionsInput = {},
+): TabulatorRowData[] {
   const indentSize = config.indentSize ?? 18;
 
-  return config.rows.map((row) => ({
-    label: row.label,
-    unit: row.unit,
-    __level: row.level,
-    __tone: row.tone,
-    __indentSize: indentSize,
-    ...row.values,
-  }));
+  return config.rows
+    .filter((row) => !tableFilter || doesReportTableRowMatchFilter(row, tableFilter))
+    .map((row) => ({
+      __rowId: row.id,
+      label: row.label,
+      unit: row.unit,
+      __level: row.level,
+      __tone: row.tone,
+      __indentSize: indentSize,
+      __areValuesEditable: Boolean(row.areValuesEditable),
+      __editableValueMetadata: row.editableValueMetadata,
+      __rollingValueDependencies: row.rollingValueDependencies,
+      ...row.values,
+    }));
+}
+
+function shouldKeepTableColumn(
+  column: ReportTableColumn,
+  config: ReportTableConfig,
+  tableFilter: TableFilterState | undefined,
+) {
+  if (column.kind !== "value" || !tableFilter?.rowId || !tableFilter.value.trim()) {
+    return true;
+  }
+
+  const selectedRow = config.rows.find((row) => row.id === tableFilter.rowId);
+
+  if (!selectedRow) {
+    return true;
+  }
+
+  return doesReportTableValueMatchFilter(selectedRow.values[column.id], tableFilter);
+}
+
+function isIntegerEditableValueCell(config: ReportTableConfig) {
+  return config.editableValue?.kind === "integer" ? isEditableValueCell : false;
+}
+
+function getEditableValueEditor(config: ReportTableConfig) {
+  return config.editableValue?.kind === "integer" ? integerNumberEditor : false;
+}
+
+function notifyEditableValueError(config: ReportTableConfig, error: unknown) {
+  config.editableValue?.onError?.({
+    error,
+    message: config.editableValue.errorMessage ?? "Не удалось сохранить значение.",
+  });
+}
+
+function buildEditableValueColumnOptions(
+  config: ReportTableConfig,
+  columnId: string,
+  valueColumnIds: readonly string[],
+) {
+  if (!config.editableValue) {
+    return {};
+  }
+
+  return {
+    editable: isIntegerEditableValueCell(config),
+    editor: getEditableValueEditor(config),
+    cellEdited: (cell: TabulatorEditedCellComponent) => {
+      void commitEditableValue(config, cell, columnId)
+        .then(() => {
+          recalculateRollingEditableValues(cell, columnId, valueColumnIds);
+        })
+        .catch((error: unknown) => {
+          notifyEditableValueError(config, error);
+        });
+    },
+  };
 }
 
 export function createTabulatorOptions(
   config: ReportTableConfig,
-  persistence: PersistenceOptions,
+  input: CreateTabulatorOptionsInput = {},
 ) {
+  const rowReorderOptions = config.enableRowReorder
+    ? {
+        movableRows: true,
+        rowHeader: {
+          formatter: "handle",
+          headerSort: false,
+          minWidth: 30,
+          resizable: false,
+          rowHandle: true,
+          width: 30,
+        },
+      }
+    : {};
+  const valueColumnIds = config.columns
+    .filter((column) => column.kind === "value")
+    .map((column) => column.id);
+
   return {
-    data: buildTabulatorRows(config),
-    layout: "fitDataStretch",
+    data: buildTabulatorRows(config, input),
+    layout: "fitDataFill",
     reactiveData: false,
     headerVisible: true,
+    ...rowReorderOptions,
     placeholder: config.emptyTitle ?? "Нет данных",
-    persistence,
-    persistenceMode: "local",
-    persistenceID: config.persistenceId,
-    maxHeight: "560px",
-    rowFormatter: (row: {
-      getData: () => TabulatorRowData;
-      getElement: () => HTMLElement;
-    }) => {
+    rowFormatter: (row: { getData: () => TabulatorRowData; getElement: () => HTMLElement }) => {
       const data = row.getData();
       const element = row.getElement();
 
-      element.classList.remove(...ROW_BACKGROUND_CLASSES);
-      element.classList.add(...getRowToneClassName(data.__tone).split(" ").filter(Boolean));
+      const toneClasses = getRowToneClassName(data.__tone).split(" ").filter(Boolean);
+
+      element.classList.remove(...ROW_TONE_CLASSES);
+      if (toneClasses.length > 0) {
+        element.classList.add(...toneClasses);
+      }
     },
-    columns: config.columns.map((column) => {
-      const sizing = getColumnSizing(column.widthPolicy);
+    columns: config.columns
+      .filter((column) => shouldKeepTableColumn(column, config, input.tableFilter))
+      .map((column) => {
+        const sizing = getColumnSizing(column.widthPolicy);
 
-      if (column.kind === "label") {
+        if (column.kind === "label") {
+          return {
+            title: column.title,
+            field: "label",
+            frozen: column.frozen,
+            variableHeight: true,
+            cssClass: "report-table-label-cell",
+            hozAlign: column.align,
+            ...STATIC_COLUMN_HEADER_OPTIONS,
+            ...sizing,
+            formatter: (cell: { getValue: () => string; getData: () => TabulatorRowData }) => {
+              const data = cell.getData();
+              const element = document.createElement("div");
+
+              element.style.paddingLeft = getIndent(data.__level, data.__indentSize);
+              element.style.whiteSpace = "normal";
+              element.style.lineHeight = "1.35";
+              element.className = getLabelToneClassName(data.__tone);
+              element.textContent = cell.getValue();
+
+              return element;
+            },
+          };
+        }
+
+        if (column.kind === "unit") {
+          return {
+            title: column.title,
+            field: "unit",
+            frozen: column.frozen,
+            hozAlign: column.align ?? "center",
+            ...STATIC_COLUMN_HEADER_OPTIONS,
+            ...sizing,
+          };
+        }
+
         return {
           title: column.title,
-          field: "label",
+          field: column.id,
           frozen: column.frozen,
-          variableHeight: true,
-          cssClass: "report-table-label-cell",
-          hozAlign: column.align,
+          hozAlign: column.align ?? "right",
+          ...VALUE_COLUMN_HEADER_OPTIONS,
           ...sizing,
-          formatter: (cell: {
-            getValue: () => string;
-            getData: () => TabulatorRowData;
-          }) => {
-            const data = cell.getData();
-
-            return `<div style="padding-left:${getIndent(data.__level, data.__indentSize)};white-space:normal;line-height:1.35" class="${getLabelToneClassName(data.__tone)}">${cell.getValue()}</div>`;
-          },
+          ...buildEditableValueColumnOptions(config, column.id, valueColumnIds),
+          formatter: (cell: { getValue: () => string | number | null | undefined }) =>
+            formatMetricValue(cell.getValue()),
         };
-      }
-
-      if (column.kind === "unit") {
-        return {
-          title: column.title,
-          field: "unit",
-          frozen: column.frozen,
-          hozAlign: column.align ?? "center",
-          ...sizing,
-        };
-      }
-
-      return {
-        title: column.title,
-        field: column.id,
-        frozen: column.frozen,
-        hozAlign: column.align ?? "right",
-        ...sizing,
-        formatter: (cell: {
-          getValue: () => string | number | null | undefined;
-        }) => formatMetricValue(cell.getValue()),
-      };
-    }),
+      }),
   };
 }

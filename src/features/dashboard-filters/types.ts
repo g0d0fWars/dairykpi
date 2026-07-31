@@ -1,1 +1,5 @@
-export type { DashboardFilters, FarmName } from "@/shared/domain/dashboard-filters";
+export type {
+  DashboardFilters,
+  FarmName,
+  SelectableFarmName,
+} from "@/shared/domain/dashboard-filters";

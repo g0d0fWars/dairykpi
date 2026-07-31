@@ -28,11 +28,8 @@ const offenders = roots
   .map(toProjectPath);
 
 if (offenders.length > 0) {
-  console.error("Mojibake found:");
-  for (const offender of offenders) {
-    console.error(`- ${offender}`);
-  }
+  process.stderr.write(
+    `Mojibake found:\n${offenders.map((offender) => `- ${offender}`).join("\n")}\n`,
+  );
   process.exit(1);
 }
-
-console.log("No mojibake found.");

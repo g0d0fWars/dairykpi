@@ -1,9 +1,5 @@
 import { cn } from "@/shared/lib/class-names";
-import type {
-  ReportTableRow,
-  ReportTableValue,
-  RowTone,
-} from "@/shared/reporting/table-config";
+import type { ReportTableRow, ReportTableValue, RowTone } from "@/shared/reporting/table-config";
 
 export function formatMetricValue(value: ReportTableValue | undefined) {
   return value ?? "—";
@@ -14,7 +10,11 @@ export function getIndent(level: ReportTableRow["level"], indentSize = 18) {
 }
 
 export function getRowToneClassName(tone: RowTone) {
-  return cn(tone === "highlight" ? "bg-[#ffe08a]" : "bg-white");
+  return cn(
+    tone === "section" && "report-table-row-section",
+    tone === "emphasis" && "report-table-row-emphasis",
+    tone === "highlight" && "report-table-row-highlight",
+  );
 }
 
 export function getLabelToneClassName(tone: RowTone) {

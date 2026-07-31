@@ -11,12 +11,15 @@ node/npm-cache/
 # Build and test output
 dist/
 coverage/
+playwright-report/
+test-results/
 .vite/
 *.tsbuildinfo
 .vitest-temp-*.config.mts
 
 # Local agent/editor/OS state
 .codex/
+.superpowers/
 docs/
 .vscode/
 .idea/

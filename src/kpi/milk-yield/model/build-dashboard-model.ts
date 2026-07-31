@@ -1,19 +1,19 @@
-import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
+import type { OperationalDashboardFilters } from "@/shared/domain/dashboard-filters";
+import { addDays, format, parseISO } from "date-fns";
 import { normalizeApiDate } from "@/shared/lib/date-normalization";
 import { buildDateColumns } from "@/shared/lib/date-range";
-import {
-  divideKnownValues,
-  roundMetric,
-  sumKnownValues,
-} from "@/shared/reporting/metric-math";
+import { buildDateValueRecord } from "@/shared/reporting/date-value-record";
+import { divideKnownValues, roundMetric, sumKnownValues } from "@/shared/reporting/metric-math";
 import type {
   AdditionalMilkingApiRecord,
   CowApiRecord,
+  MilkForCalvesOneCApiRecord,
   MilkYieldDashboardModel,
   MilkYieldMetricKey,
   MilkYieldRowVariant,
   MilkYieldTableRow,
   MilkingApiRecord,
+  ReproductionApiRecord,
 } from "./types";
 
 type MilkYieldDefinition = {
@@ -28,6 +28,7 @@ type MilkYieldDailyContext = {
   dmbRecords: Partial<Record<1 | 2 | 3, MilkingApiRecord>>;
   additionalRecord: AdditionalMilkingApiRecord | null;
   cowRecord: CowApiRecord | null;
+  reproductionRecord: ReproductionApiRecord | null;
 };
 
 const DMB_NUMBERS = [1, 2, 3] as const;
@@ -56,43 +57,22 @@ const MILK_YIELD_ROW_DEFINITIONS: MilkYieldDefinition[] = [
       variant: "section" as const,
     },
     {
-      key: `dmb_${dmbNumber}_first_vs` as const,
-      label: "1 дойка ВС",
+      key: `dmb_${dmbNumber}_first` as const,
+      label: "1 дойка",
       unit: "кг",
       level: 1 as const,
       variant: "default" as const,
     },
     {
-      key: `dmb_${dmbNumber}_first_unsorted` as const,
-      label: "1 дойка несорт.",
+      key: `dmb_${dmbNumber}_second` as const,
+      label: "2 дойка",
       unit: "кг",
       level: 1 as const,
       variant: "default" as const,
     },
     {
-      key: `dmb_${dmbNumber}_second_vs` as const,
-      label: "2 дойка ВС",
-      unit: "кг",
-      level: 1 as const,
-      variant: "default" as const,
-    },
-    {
-      key: `dmb_${dmbNumber}_second_unsorted` as const,
-      label: "2 дойка несорт.",
-      unit: "кг",
-      level: 1 as const,
-      variant: "default" as const,
-    },
-    {
-      key: `dmb_${dmbNumber}_third_vs` as const,
-      label: "3 дойка ВС",
-      unit: "кг",
-      level: 1 as const,
-      variant: "default" as const,
-    },
-    {
-      key: `dmb_${dmbNumber}_third_unsorted` as const,
-      label: "3 дойка несорт.",
+      key: `dmb_${dmbNumber}_third` as const,
+      label: "3 дойка",
       unit: "кг",
       level: 1 as const,
       variant: "default" as const,
@@ -105,20 +85,6 @@ const MILK_YIELD_ROW_DEFINITIONS: MilkYieldDefinition[] = [
       variant: "emphasis" as const,
     },
   ]),
-  {
-    key: "unsorted_total",
-    label: "Надой несортовое молоко",
-    unit: "кг",
-    level: 0 as const,
-    variant: "section",
-  },
-  {
-    key: "vs_total",
-    label: "Надой ВС",
-    unit: "кг",
-    level: 0 as const,
-    variant: "section",
-  },
   {
     key: "colostrum_total",
     label: "Надой молозиво",
@@ -167,15 +133,17 @@ function buildMilkYieldDailyContextMap(input: {
   milkingRecords: readonly MilkingApiRecord[];
   additionalMilkingRecords: readonly AdditionalMilkingApiRecord[];
   cowRecords: readonly CowApiRecord[];
-  farm: DashboardFilters["farm"];
+  reproductionRecords: readonly ReproductionApiRecord[];
+  farm: OperationalDashboardFilters["farm"];
 }) {
-  const farmMilkingRecords = input.milkingRecords.filter(
-    (record) => record.farm === input.farm,
-  );
+  const farmMilkingRecords = input.milkingRecords.filter((record) => record.farm === input.farm);
   const farmAdditionalRecords = input.additionalMilkingRecords.filter(
     (record) => record.farm === input.farm,
   );
   const farmCowRecords = input.cowRecords.filter((record) => record.farm === input.farm);
+  const farmReproductionRecords = input.reproductionRecords.filter(
+    (record) => record.farm === input.farm,
+  );
 
   const contextMap = new Map<string, MilkYieldDailyContext>();
 
@@ -185,6 +153,7 @@ function buildMilkYieldDailyContextMap(input: {
       dmbRecords: {},
       additionalRecord: null,
       cowRecord: null,
+      reproductionRecord: null,
     };
 
     if (record.dmb === 1 || record.dmb === 2 || record.dmb === 3) {
@@ -200,6 +169,7 @@ function buildMilkYieldDailyContextMap(input: {
       dmbRecords: {},
       additionalRecord: null,
       cowRecord: null,
+      reproductionRecord: null,
     };
 
     currentContext.additionalRecord = record;
@@ -212,9 +182,23 @@ function buildMilkYieldDailyContextMap(input: {
       dmbRecords: {},
       additionalRecord: null,
       cowRecord: null,
+      reproductionRecord: null,
     };
 
     currentContext.cowRecord = record;
+    contextMap.set(normalizedDate, currentContext);
+  }
+
+  for (const record of farmReproductionRecords) {
+    const normalizedDate = normalizeApiDate(record.date);
+    const currentContext = contextMap.get(normalizedDate) ?? {
+      dmbRecords: {},
+      additionalRecord: null,
+      cowRecord: null,
+      reproductionRecord: null,
+    };
+
+    currentContext.reproductionRecord = record;
     contextMap.set(normalizedDate, currentContext);
   }
 
@@ -229,11 +213,7 @@ function getDmbTotal(record: MilkingApiRecord | undefined) {
     return null;
   }
 
-  return sumKnownValues([
-    record.first_milking,
-    record.second_milking,
-    record.third_milking,
-  ]);
+  return sumKnownValues([record.first_milking, record.second_milking, record.third_milking]);
 }
 
 function getGrossDailyTotal(context: MilkYieldDailyContext | undefined) {
@@ -248,11 +228,46 @@ function getTotalDmbCows(context: MilkYieldDailyContext | undefined) {
   );
 }
 
+function getColostrumTotal(context: MilkYieldDailyContext | undefined) {
+  const calvingTotal = sumKnownValues([
+    context?.reproductionRecord?.reproduction_heifers,
+    context?.reproductionRecord?.reproduction_cows,
+  ]);
+
+  return calvingTotal == null ? null : roundMetric(calvingTotal * 6);
+}
+
+function buildMilkForCalvesByDate(input: {
+  records: readonly MilkForCalvesOneCApiRecord[];
+  farm: OperationalDashboardFilters["farm"];
+}) {
+  const recordsByDate = new Map<string, Array<number | null>>();
+
+  for (const record of input.records) {
+    if (record.farm_name !== input.farm) {
+      continue;
+    }
+
+    const dateKey = normalizeApiDate(record.date_only);
+    const values = recordsByDate.get(dateKey) ?? [];
+    values.push(record.total_weight);
+    recordsByDate.set(dateKey, values);
+  }
+
+  return new Map(
+    Array.from(recordsByDate.entries()).map(([dateKey, values]) => [
+      dateKey,
+      sumKnownValues(values),
+    ]),
+  );
+}
+
 function getMetricValue(
   key: MilkYieldMetricKey,
   context: MilkYieldDailyContext | undefined,
   grossDailyTotal: number | null,
   previousGrossDailyTotal: number | null,
+  milkForCalvesTotal: number | null,
 ) {
   if (key === "gross_daily_total") {
     return grossDailyTotal;
@@ -266,8 +281,8 @@ function getMetricValue(
     return roundMetric(grossDailyTotal - previousGrossDailyTotal);
   }
 
-  if (key === "unsorted_total" || key === "vs_total" || key === "colostrum_total") {
-    return null;
+  if (key === "colostrum_total") {
+    return getColostrumTotal(context);
   }
 
   if (key === "average_lact_days") {
@@ -287,11 +302,11 @@ function getMetricValue(
   }
 
   if (key === "milk_for_calves") {
-    return null;
+    return milkForCalvesTotal;
   }
 
   const dmbMatch = key.match(
-    /^dmb_(?<dmb>[123])(?:_(?<slot>first|second|third)_(?<bucket>vs|unsorted)|_(?<tail>total|cows))$/,
+    /^dmb_(?<dmb>[123])(?:_(?<slot>first|second|third)|_(?<tail>total|cows))$/,
   );
 
   if (!dmbMatch?.groups?.dmb) {
@@ -309,10 +324,6 @@ function getMetricValue(
     return dmbRecord?.cows ?? null;
   }
 
-  if (dmbMatch.groups.bucket === "unsorted") {
-    return null;
-  }
-
   switch (dmbMatch.groups.slot) {
     case "first":
       return dmbRecord?.first_milking ?? null;
@@ -325,17 +336,31 @@ function getMetricValue(
   }
 }
 
+function getPreviousDateColumn(dateColumn: string) {
+  return format(addDays(parseISO(dateColumn), -1), "yyyy-MM-dd");
+}
+
 export function buildMilkYieldDashboardModel(
-  filters: DashboardFilters & {
+  filters: OperationalDashboardFilters & {
     milkingRecords: readonly MilkingApiRecord[];
     additionalMilkingRecords: readonly AdditionalMilkingApiRecord[];
+    milkForCalvesRecords: readonly MilkForCalvesOneCApiRecord[];
     cowRecords: readonly CowApiRecord[];
+    reproductionRecords: readonly ReproductionApiRecord[];
   },
 ): MilkYieldDashboardModel {
   const dateColumns = buildDateColumns(filters.dateFrom, filters.dateTo);
   const { contextMap } = buildMilkYieldDailyContextMap(filters);
+  const milkForCalvesByDate = buildMilkForCalvesByDate({
+    records: filters.milkForCalvesRecords,
+    farm: filters.farm,
+  });
+  const previousDateColumn = dateColumns[0] ? getPreviousDateColumn(dateColumns[0]) : null;
+  const grossDailyTotalColumns = previousDateColumn
+    ? [previousDateColumn, ...dateColumns]
+    : dateColumns;
   const grossDailyTotals = new Map(
-    dateColumns.map((dateColumn) => [
+    grossDailyTotalColumns.map((dateColumn) => [
       dateColumn,
       getGrossDailyTotal(contextMap.get(dateColumn)),
     ]),
@@ -350,26 +375,27 @@ export function buildMilkYieldDashboardModel(
     unit: definition.unit,
     level: definition.level,
     variant: definition.variant,
-    values: Object.fromEntries(
-      dateColumns.map((dateColumn, index) => [
-        dateColumn,
-        getMetricValue(
-          definition.key,
-          contextMap.get(dateColumn),
-          grossDailyTotals.get(dateColumn) ?? null,
-          index > 0 ? grossDailyTotals.get(dateColumns[index - 1]!) ?? null : null,
-        ),
-      ]),
-    ),
+    values: buildDateValueRecord(dateColumns, (dateColumn, index) => {
+      const previousMetricDateColumn =
+        index > 0
+          ? (dateColumns[index - 1] ?? getPreviousDateColumn(dateColumn))
+          : getPreviousDateColumn(dateColumn);
+
+      return getMetricValue(
+        definition.key,
+        contextMap.get(dateColumn),
+        grossDailyTotals.get(dateColumn) ?? null,
+        grossDailyTotals.get(previousMetricDateColumn) ?? null,
+        milkForCalvesByDate.get(dateColumn) ?? null,
+      );
+    }),
   }));
 
   return {
     farm: filters.farm,
     dateColumns,
     hasData: hasMilkingData,
-    emptyTitle: hasMilkingData
-      ? null
-      : `Нет данных для МТК ${filters.farm} по выбранному периоду`,
+    emptyTitle: hasMilkingData ? null : `Нет данных для МТК ${filters.farm} по выбранному периоду`,
     rows,
   };
 }

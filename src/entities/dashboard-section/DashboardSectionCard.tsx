@@ -1,11 +1,15 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, LineChart } from "lucide-react";
+import { ChevronDown, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { cn } from "@/shared/lib/class-names";
+import type { DashboardModuleDisplayConfig } from "@/shared/reporting/module-definition";
+import { ModuleTitlePicture } from "./ModuleTitlePicture";
 
 type DashboardSectionCardProps = {
   title: string;
+  moduleId?: string;
+  display?: DashboardModuleDisplayConfig;
   chart?: ReactNode;
   table: ReactNode;
   error?: string | null;
@@ -13,19 +17,15 @@ type DashboardSectionCardProps = {
   emptyAside?: ReactNode;
 };
 
-const PANEL_ID_BY_TITLE: Record<string, string> = {
-  "Поголовье": "herd-trend-chart-panel",
-  "Здоровье стада": "health-trend-chart-panel",
-  "Падеж / Реализация КРС": "culling-trend-chart-panel",
-  "Репродукция стада": "reproduction-trend-chart-panel",
-};
-
-function getChartPanelId(title: string, fallbackId: string) {
-  return PANEL_ID_BY_TITLE[title] ?? `dashboard-section-chart-panel-${fallbackId.replace(/:/g, "-")}`;
+function getChartPanelId(moduleId: string | undefined, fallbackId: string) {
+  const baseId = moduleId ?? fallbackId;
+  return `dashboard-section-chart-panel-${baseId.replace(/:/g, "-")}`;
 }
 
 export function DashboardSectionCard({
   title,
+  moduleId,
+  display,
   chart,
   table,
   error,
@@ -33,10 +33,12 @@ export function DashboardSectionCard({
   emptyAside,
 }: DashboardSectionCardProps) {
   const generatedId = useId();
-  const chartPanelId = getChartPanelId(title, generatedId);
+  const chartPanelId = getChartPanelId(moduleId, generatedId);
   const [isExpanded, setIsExpanded] = useState(false);
   const [hasOpenedChart, setHasOpenedChart] = useState(false);
   const hasChart = Boolean(chart);
+  const chartToggleCopy = display?.chartToggleLabel ?? "График";
+  const chartHideCopy = display?.chartHideLabel ?? "Скрыть график";
 
   function handleToggleChart() {
     setIsExpanded((value) => {
@@ -51,9 +53,10 @@ export function DashboardSectionCard({
   }
 
   return (
-    <Card className="overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm shadow-slate-950/5">
+    <Card className="group/section overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm shadow-slate-950/5">
       <CardHeader className="gap-3 border-b border-slate-100 bg-white px-5 py-3 md:flex-row md:items-center md:justify-between">
-        <div>
+        <div className="flex min-w-0 items-center gap-3">
+          <ModuleTitlePicture moduleId={moduleId} display={display} title={title} />
           <h2 className="font-['Trebuchet_MS'] text-xl font-bold text-slate-950">{title}</h2>
         </div>
 
@@ -66,13 +69,13 @@ export function DashboardSectionCard({
               onClick={handleToggleChart}
               aria-expanded={isExpanded}
               aria-controls={chartPanelId}
-              className="group h-9 gap-2 rounded-lg border-emerald-700/25 px-3 text-xs font-bold text-emerald-700 transition-all duration-300 hover:bg-emerald-50"
+              className="group h-9 gap-2 rounded-lg border-sky-700/25 px-3 text-xs font-bold text-sky-700 transition-all duration-300 hover:bg-sky-50"
             >
-              <LineChart className="size-4 transition-transform duration-300 group-hover:scale-110" />
-              {isExpanded ? "Скрыть график" : "График"}
+              <Table2 className="size-4 transition-transform duration-300 motion-reduce:transition-none group-hover:scale-110" />
+              {isExpanded ? chartHideCopy : chartToggleCopy}
               <ChevronDown
                 className={cn(
-                  "size-4 transition-transform duration-300",
+                  "size-4 transition-transform duration-300 motion-reduce:transition-none",
                   isExpanded ? "rotate-180" : "rotate-0",
                 )}
               />

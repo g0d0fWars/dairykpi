@@ -1,18 +1,31 @@
-import { buildDashboardApiUrl } from "@/shared/api/dashboard-api-url";
-import { fetchJson } from "@/shared/api/fetch-json";
-import { unwrapApiList } from "@/shared/api/api-list-response";
-import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
-import type {
-  MilkSalesApiRecord,
-  MilkSalesApiResponse,
-} from "../model/types";
+import { createApiRecordGuard } from "@/shared/api/api-list-response";
+import { fetchApiList } from "@/shared/api/fetch-api-list";
+import type { OperationalDashboardFilters } from "@/shared/domain/dashboard-filters";
+import type { MilkSalesApiRecord } from "../model/types";
+
+const MILK_SALES_NUMBER_FIELDS = [
+  "avg_bact_obs",
+  "avg_fat",
+  "avg_prot",
+  "avg_somatic",
+  "total_weight",
+] as const;
+
+const isMilkSalesApiRecord = createApiRecordGuard<MilkSalesApiRecord>({
+  stringFields: ["date_only", "farm_name", "sort_group"],
+  nullableNumberFields: MILK_SALES_NUMBER_FIELDS,
+});
 
 export async function fetchMilkSalesRecords(
-  filters: DashboardFilters,
+  filters: OperationalDashboardFilters,
 ): Promise<MilkSalesApiRecord[]> {
-  const response = await fetchJson<MilkSalesApiResponse>(
-    buildDashboardApiUrl("/api/v1/dairy_kpi/sales", filters),
-  );
-
-  return unwrapApiList(response);
+  return fetchApiList({
+    path: "/api/v1/dairy_kpi/sales",
+    filters,
+    isItem: isMilkSalesApiRecord,
+    context: "milk sales",
+    init: {
+      cache: "no-store",
+    },
+  });
 }

@@ -1,17 +1,20 @@
 @import "tabulator-tables/dist/css/tabulator_simple.min.css";
 
+.report-table-host.tabulator,
 .report-table-host .tabulator {
   border: 0;
   background: transparent;
   color: rgb(15 23 42);
-  font-size: 0.78rem;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .report-table-host .tabulator-header {
   border-bottom: 1px solid rgb(226 232 240);
   background: rgb(248 250 252);
   color: rgb(15 23 42);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .report-table-host .tabulator-col,
@@ -20,21 +23,145 @@
 }
 
 .report-table-host .tabulator-row {
+  --report-table-row-bg: rgb(255 255 255);
+
+  background: var(--report-table-row-bg);
   border-bottom: 1px solid rgb(241 245 249);
-  min-height: 1.55rem;
+  min-height: 22px;
+}
+
+.report-table-host .tabulator-row.tabulator-row-odd {
+  --report-table-row-bg: rgb(255 255 255);
+}
+
+.report-table-host .tabulator-row.tabulator-row-even {
+  --report-table-row-bg: rgb(241 245 249);
+}
+
+.report-table-host .tabulator-row:hover {
+  --report-table-row-bg: rgb(240 249 255);
 }
 
 .report-table-host .tabulator-cell {
   background: transparent;
-  padding: 0.28rem 0.55rem;
+  padding: 3px 6px;
   line-height: 1.15;
 }
 
-.report-table-host .tabulator-col .tabulator-col-content {
-  padding: 0.35rem 0.55rem;
+.report-table-host .report-table-number-editor {
+  width: 100%;
+  border: 1px solid rgb(14 165 233);
+  border-radius: 4px;
+  background: rgb(240 249 255);
+  color: rgb(15 23 42);
+  font: inherit;
   line-height: 1.15;
+  padding: 0.1rem 0.25rem;
+  text-align: right;
+  outline: none;
+}
+
+.report-table-host .tabulator-cell.tabulator-row-handle {
+  cursor: grab;
+}
+
+.report-table-host .tabulator-cell.tabulator-row-handle:active {
+  cursor: grabbing;
+}
+
+.report-table-host .tabulator-col .tabulator-col-content {
+  min-height: 22px;
+  padding: 3px 6px;
+  line-height: 1.15;
+}
+
+.report-table-host .tabulator-col-resize-handle,
+.report-table-host .tabulator-col-resize-handle:last-of-type {
+  width: 6px;
+  margin-left: -3px;
+  margin-right: -3px;
+}
+
+.report-table-host .tabulator-col-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgb(203 213 225);
+  transform: translateX(-50%);
+}
+
+.report-table-host .tabulator-col .tabulator-col-title-holder {
+  display: flex;
+  justify-content: center;
+}
+
+.report-table-host .tabulator-col .tabulator-col-title {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  text-align: center;
 }
 
 .report-table-host .report-table-label-cell {
   white-space: normal;
+}
+
+.report-table-host {
+  --report-table-row-handle-width: 0px;
+  --report-table-label-width: 280px;
+  --report-table-unit-width: 96px;
+}
+
+.report-table-host.report-table-host-row-reorder {
+  --report-table-row-handle-width: 30px;
+}
+
+.report-table-host .tabulator-row-header {
+  position: sticky !important;
+  left: 0 !important;
+  right: auto !important;
+  z-index: 14;
+}
+
+.report-table-host .tabulator-col.tabulator-row-header {
+  background: rgb(248 250 252);
+}
+
+.report-table-host .tabulator-cell.tabulator-row-header {
+  background: var(--report-table-row-bg);
+}
+
+.report-table-host .tabulator-col[tabulator-field="label"],
+.report-table-host .tabulator-cell[tabulator-field="label"] {
+  position: sticky !important;
+  left: var(--report-table-row-handle-width) !important;
+  right: auto !important;
+  z-index: 13;
+  width: var(--report-table-label-width) !important;
+  min-width: var(--report-table-label-width) !important;
+  max-width: var(--report-table-label-width) !important;
+}
+
+.report-table-host .tabulator-col[tabulator-field="unit"],
+.report-table-host .tabulator-cell[tabulator-field="unit"] {
+  position: sticky !important;
+  left: calc(var(--report-table-row-handle-width) + var(--report-table-label-width)) !important;
+  right: auto !important;
+  z-index: 13;
+  width: var(--report-table-unit-width) !important;
+  min-width: var(--report-table-unit-width) !important;
+  max-width: var(--report-table-unit-width) !important;
+}
+
+.report-table-host .tabulator-col[tabulator-field="label"],
+.report-table-host .tabulator-col[tabulator-field="unit"] {
+  background: rgb(248 250 252);
+}
+
+.report-table-host .tabulator-cell[tabulator-field="label"],
+.report-table-host .tabulator-cell[tabulator-field="unit"] {
+  background: var(--report-table-row-bg);
 }

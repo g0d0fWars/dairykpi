@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   loadHerdHeatmapEcharts,
   type DashboardHerdHeatmapEChartsInstance,
 } from "@/shared/lib/load-herd-heatmap-echarts";
+import { useEChartsInstance } from "@/shared/lib/use-echarts-instance";
 import type { HerdDashboardModel } from "../model/types";
 import { buildHerdTrendChartOption } from "./build-chart-option";
 
@@ -26,67 +27,41 @@ export function getHerdTrendCursorStyle(target: HerdTrendCursorTarget) {
 
 export function HerdChart({ model, isLoading }: HerdChartProps) {
   const chartRef = useRef<HTMLDivElement | null>(null);
-  const chartInstanceRef = useRef<DashboardHerdHeatmapEChartsInstance | null>(null);
-  const chartOption = useMemo(
-    () => buildHerdTrendChartOption(model),
-    [model],
-  );
+  const chartOption = useMemo(() => buildHerdTrendChartOption(model), [model]);
   const chartOptionRef = useRef(chartOption);
-
-  useEffect(() => {
-    if (import.meta.env.MODE === "test" || !chartRef.current || !model.hasData) {
-      return;
-    }
-
-    let disposed = false;
-    let resizeObserver: ResizeObserver | null = null;
-
+  const isChartEnabled = model.hasData && !isLoading;
+  const handleChartReady = useCallback((chart: DashboardHerdHeatmapEChartsInstance) => {
     const updateCursor = (target: HerdTrendCursorTarget) => {
-      chartInstanceRef.current
-        ?.getZr()
-        .setCursorStyle(getHerdTrendCursorStyle(target));
+      chart.getZr().setCursorStyle(getHerdTrendCursorStyle(target));
     };
     const resetCursor = () => {
-      chartInstanceRef.current?.getZr().setCursorStyle("default");
+      chart.getZr().setCursorStyle("default");
     };
 
-    void loadHerdHeatmapEcharts().then((dashboardEcharts) => {
-      if (disposed || !chartRef.current) {
-        return;
-      }
-
-      const chart = dashboardEcharts.init(chartRef.current, undefined, {
-        renderer: "canvas",
-      });
-      chartInstanceRef.current = chart;
-
-      chart.on("mousemove", updateCursor);
-      chart.on("globalout", resetCursor);
-      chart.setOption(chartOptionRef.current, true);
-
-      resizeObserver = new ResizeObserver(() => chart.resize());
-      resizeObserver.observe(chartRef.current);
-    });
-
+    chart.on("mousemove", updateCursor);
+    chart.on("globalout", resetCursor);
+    chart.setOption(chartOptionRef.current, true);
     return () => {
-      disposed = true;
-      resizeObserver?.disconnect();
-      chartInstanceRef.current?.off("mousemove", updateCursor);
-      chartInstanceRef.current?.off("globalout", resetCursor);
-      chartInstanceRef.current?.dispose();
-      chartInstanceRef.current = null;
+      chart.off("mousemove", updateCursor);
+      chart.off("globalout", resetCursor);
     };
-  }, [model.hasData]);
+  }, []);
+  const chartInstance = useEChartsInstance({
+    containerRef: chartRef,
+    isEnabled: isChartEnabled,
+    load: loadHerdHeatmapEcharts,
+    onReady: handleChartReady,
+  });
 
   useEffect(() => {
     chartOptionRef.current = chartOption;
 
-    if (import.meta.env.MODE === "test" || !model.hasData || !chartInstanceRef.current) {
+    if (!isChartEnabled || !chartInstance || chartInstance.isDisposed()) {
       return;
     }
 
-    chartInstanceRef.current.setOption(chartOption, true);
-  }, [chartOption, model.hasData]);
+    chartInstance.setOption(chartOption, true);
+  }, [chartInstance, chartOption, isChartEnabled]);
 
   if (isLoading) {
     return (
@@ -99,29 +74,7 @@ export function HerdChart({ model, isLoading }: HerdChartProps) {
   if (!model.hasData) {
     return (
       <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-sm text-stone-500">
-        Для выбранного МТК график пока недоступен: нет данных за указанный
-        период.
-      </div>
-    );
-  }
-
-  if (import.meta.env.MODE === "test") {
-    return (
-      <div className="rounded-2xl border border-emerald-900/10 bg-[#fbf8f0] px-4 py-4 text-sm text-stone-700">
-        <p>
-          Тепловая карта структуры стада: первая дата показана в головах,
-          остальные - в % к первому дню: {model.dateColumns.join(", ")}
-        </p>
-        <p className="sr-only">
-          Столбчатая динамика по поголовью по дням: {model.dateColumns.join(", ")}
-        </p>
-        <p className="sr-only">
-          Комбинированный график структуры стада и общего поголовья:{" "}
-          {model.dateColumns.join(", ")}
-        </p>
-        <p className="sr-only">
-          100%-ная структура стада по датам: {model.dateColumns.join(", ")}
-        </p>
+        Для выбранного МТК график пока недоступен: нет данных за указанный период.
       </div>
     );
   }
@@ -129,8 +82,8 @@ export function HerdChart({ model, isLoading }: HerdChartProps) {
   return (
     <div className="rounded-2xl border border-stone-200 bg-[#fbf8f0] p-3">
       <div className="mb-3 text-sm text-stone-600">
-        Цвет показывает изменение к первому дню периода: в первой дате в
-        ячейках показано число голов, дальше - разница в процентах.
+        Цвет показывает изменение к первому дню периода: в первой дате в ячейках показано число
+        голов, дальше - разница в процентах.
       </div>
       <div ref={chartRef} className="h-[420px]" />
     </div>

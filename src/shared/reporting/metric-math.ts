@@ -12,10 +12,7 @@ export function sumKnownValues(values: Array<number | null | undefined>) {
   return roundMetric(knownValues.reduce((total, value) => total + value, 0));
 }
 
-export function divideKnownValues(
-  numerator: number | null,
-  denominator: number | null,
-) {
+export function divideKnownValues(numerator: number | null, denominator: number | null) {
   if (numerator == null || denominator == null || denominator <= 0) {
     return null;
   }

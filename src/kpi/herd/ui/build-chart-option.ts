@@ -9,6 +9,8 @@ type HerdTrendChartData = ReturnType<typeof buildHerdTrendChartData>;
 type HerdTrendCompositionItem = HerdTrendChartData["composition"][number];
 
 const numberFormatter = new Intl.NumberFormat("ru-RU");
+const FULL_HEATMAP_LABEL_DATE_LIMIT = 10;
+const COMPACT_HEATMAP_LABEL_DATE_LIMIT = 31;
 
 function formatHeads(value: number) {
   return `${numberFormatter.format(value)} гол`;
@@ -27,6 +29,17 @@ function formatDelta(value: number) {
 
   const sign = roundedValue > 0 ? "+" : "";
   return `${sign}${roundedValue.toFixed(1)}%`;
+}
+
+function formatCompactDelta(value: number) {
+  const roundedValue = Math.round(value);
+
+  if (Object.is(roundedValue, -0) || roundedValue === 0) {
+    return "0%";
+  }
+
+  const sign = roundedValue > 0 ? "+" : "";
+  return `${sign}${roundedValue}%`;
 }
 
 function formatChangeFromStart(deltaValue: number) {
@@ -58,16 +71,15 @@ function getCompositionBaselineDateIndex(item: HerdTrendCompositionItem) {
 function buildHerdTrendHeatmapMeta(model: HerdDashboardModel) {
   const chartData = buildHerdTrendChartData(model);
   const categoryNames = chartData.composition.map((item) => item.name);
-  const heatmapData: HeatmapPoint[] = chartData.composition.flatMap(
-    (item, categoryIndex) =>
-      item.indexPercentages.flatMap((indexValue, dateIndex) => {
-        if (indexValue == null) {
-          return [];
-        }
+  const heatmapData: HeatmapPoint[] = chartData.composition.flatMap((item, categoryIndex) =>
+    item.indexPercentages.flatMap((indexValue, dateIndex) => {
+      if (indexValue == null) {
+        return [];
+      }
 
-        const deltaPercent = Number((indexValue - 100).toFixed(1));
-        return [[dateIndex, categoryIndex, deltaPercent] as HeatmapPoint];
-      }),
+      const deltaPercent = Number((indexValue - 100).toFixed(1));
+      return [[dateIndex, categoryIndex, deltaPercent] as HeatmapPoint];
+    }),
   );
   return {
     chartData,
@@ -76,16 +88,19 @@ function buildHerdTrendHeatmapMeta(model: HerdDashboardModel) {
   };
 }
 
-function buildHeatmapSeriesData(
-  heatmapData: HeatmapPoint[],
-): HeatmapSeriesDataItem[] {
+function buildHeatmapSeriesData(heatmapData: HeatmapPoint[]): HeatmapSeriesDataItem[] {
   return heatmapData.map((value) => ({ value }));
 }
 
-function formatHeatmapCellLabel(
-  point: HeatmapPoint | undefined,
-  chartData: HerdTrendChartData,
-) {
+function formatHeatmapCellLabel({
+  point,
+  chartData,
+  isCompact,
+}: {
+  point: HeatmapPoint | undefined;
+  chartData: HerdTrendChartData;
+  isCompact: boolean;
+}) {
   if (!Array.isArray(point)) {
     return "";
   }
@@ -93,12 +108,14 @@ function formatHeatmapCellLabel(
   const [dateIndex, categoryIndex, deltaPercent] = point;
   const compositionItem = chartData.composition[categoryIndex];
   const value = compositionItem?.values[dateIndex];
+  const isBaselineDate =
+    compositionItem && dateIndex === getCompositionBaselineDateIndex(compositionItem);
 
-  if (
-    compositionItem &&
-    dateIndex === getCompositionBaselineDateIndex(compositionItem) &&
-    value != null
-  ) {
+  if (isCompact) {
+    return isBaselineDate ? "100%" : formatCompactDelta(deltaPercent);
+  }
+
+  if (isBaselineDate && value != null) {
     return formatHeadsLabel(value);
   }
 
@@ -110,7 +127,8 @@ export function buildHerdTrendChartOption(model: HerdDashboardModel) {
   const deltaBounds = buildHeatmapDeltaBounds(
     heatmapData.map(([, , deltaPercent]) => deltaPercent),
   );
-  const shouldShowLabels = model.dateColumns.length <= 10;
+  const isCompactLabels = model.dateColumns.length > FULL_HEATMAP_LABEL_DATE_LIMIT;
+  const shouldShowLabels = model.dateColumns.length <= COMPACT_HEATMAP_LABEL_DATE_LIMIT;
 
   return {
     backgroundColor: "transparent",
@@ -145,8 +163,7 @@ export function buildHerdTrendChartOption(model: HerdDashboardModel) {
         const value = compositionItem.values[dateIndex];
         const percentage = compositionItem.percentages[dateIndex];
         const dateLabel = model.dateColumns[dateIndex] ?? "";
-        const isBaselineDate =
-          dateIndex === getCompositionBaselineDateIndex(compositionItem);
+        const isBaselineDate = dateIndex === getCompositionBaselineDateIndex(compositionItem);
         const lines = [`<strong>${dateLabel}</strong>`, compositionItem.name];
 
         if (value != null) {
@@ -238,13 +255,14 @@ export function buildHerdTrendChartOption(model: HerdDashboardModel) {
         label: {
           show: shouldShowLabels,
           color: "#163023",
-          fontSize: 11,
+          fontSize: isCompactLabels ? 9 : 11,
           fontWeight: 600,
           formatter: (params: unknown) => {
-            return formatHeatmapCellLabel(
-              (params as { value?: HeatmapPoint }).value,
+            return formatHeatmapCellLabel({
+              point: (params as { value?: HeatmapPoint }).value,
               chartData,
-            );
+              isCompact: isCompactLabels,
+            });
           },
         },
         itemStyle: {

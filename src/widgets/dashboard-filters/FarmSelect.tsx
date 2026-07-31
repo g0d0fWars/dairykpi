@@ -1,22 +1,16 @@
 import { Check, ChevronDown, Tractor } from "lucide-react";
-import type { FarmName } from "@/features/dashboard-filters/types";
+import type { SelectableFarmName } from "@/features/dashboard-filters/types";
 import { cn } from "@/shared/lib/class-names";
 
 export type FarmSelectProps = {
-  value: FarmName;
-  farms: readonly FarmName[];
+  value: SelectableFarmName;
+  farms: readonly SelectableFarmName[];
   isOpen: boolean;
   onToggle: () => void;
-  onChange: (farm: FarmName) => void;
+  onChange: (farm: SelectableFarmName) => void;
 };
 
-export function FarmSelect({
-  value,
-  farms,
-  isOpen,
-  onToggle,
-  onChange,
-}: FarmSelectProps) {
+export function FarmSelect({ value, farms, isOpen, onToggle, onChange }: FarmSelectProps) {
   return (
     <div className="relative">
       <button
@@ -24,10 +18,10 @@ export function FarmSelect({
         aria-expanded={isOpen}
         aria-haspopup="menu"
         onClick={onToggle}
-        className="inline-flex h-12 w-full min-w-[11rem] cursor-pointer items-center justify-between gap-3 rounded-xl border border-emerald-900/20 bg-white px-4 text-left text-sm font-semibold text-slate-900 shadow-sm transition hover:border-emerald-700/50 hover:bg-emerald-50/40 lg:w-auto"
+        className="inline-flex h-12 w-full min-w-[11rem] cursor-pointer items-center justify-between gap-3 rounded-xl border border-sky-900/20 bg-white px-4 text-left text-sm font-semibold text-slate-900 shadow-sm transition hover:border-sky-700/50 hover:bg-sky-50/40 lg:w-auto"
       >
         <span className="inline-flex items-center gap-2">
-          <Tractor className="size-4 text-emerald-700" />
+          <Tractor className="size-4 text-sky-700" />
           <span className="text-slate-500">Ферма</span>
         </span>
         <span className="max-w-[7rem] truncate">{value}</span>
@@ -52,8 +46,8 @@ export function FarmSelect({
               aria-checked={value === farmOption}
               onClick={() => onChange(farmOption)}
               className={cn(
-                "flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-emerald-50",
-                value === farmOption ? "bg-emerald-50 text-emerald-800" : undefined,
+                "flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-sky-50",
+                value === farmOption ? "bg-sky-50 text-sky-800" : undefined,
               )}
             >
               {farmOption}

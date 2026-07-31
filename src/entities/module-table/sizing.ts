@@ -8,16 +8,19 @@ type ColumnSizing = {
 
 const COLUMN_SIZING: Record<ColumnWidthPolicy, ColumnSizing> = {
   label: {
+    width: 280,
     minWidth: 280,
-    maxWidth: 420,
+    maxWidth: 280,
   },
   unit: {
     width: 96,
     minWidth: 96,
+    maxWidth: 96,
   },
   metric: {
-    minWidth: 110,
-    maxWidth: 160,
+    width: 92,
+    minWidth: 92,
+    maxWidth: 92,
   },
 };
 

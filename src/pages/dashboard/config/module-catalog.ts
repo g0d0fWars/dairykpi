@@ -1,38 +1,31 @@
-import { createElement } from "react";
+import { cullingModuleDefinition } from "@/kpi/culling/config/module";
+import { healthModuleDefinition } from "@/kpi/health/config/module";
+import { herdModuleDefinition } from "@/kpi/herd/config/module";
+import { milkSalesModuleDefinition } from "@/kpi/milk-sales/config/module";
+import { milkYieldModuleDefinition } from "@/kpi/milk-yield/config/module";
+import { milkYieldOneCModuleDefinition } from "@/kpi/milk-yield-one-c/config/module";
+import { reproductionModuleDefinition } from "@/kpi/reproduction/config/module";
+import { transferModuleDefinition } from "@/kpi/transfer/config/module";
+import type { FarmName } from "@/shared/domain/dashboard-filters";
 import {
   createDashboardDataCardDefinition,
-  type DashboardModuleCardDefinition,
+  defineDashboardModuleCatalog,
 } from "@/widgets/dashboard-module-stack/module-card-definition";
-import { cullingModuleDefinition, CullingChart } from "@/kpi/culling";
-import { healthModuleDefinition, HealthChart } from "@/kpi/health";
-import { herdModuleDefinition, HerdChart } from "@/kpi/herd";
-import { milkSalesModuleDefinition } from "@/kpi/milk-sales";
-import { milkYieldModuleDefinition } from "@/kpi/milk-yield";
-import {
-  reproductionModuleDefinition,
-  ReproductionChart,
-} from "@/kpi/reproduction";
-import { createComingSoonModule } from "./create-coming-soon-module";
+import { getDashboardModuleIdsForFarm } from "./farm-module-policy";
 
-export const dashboardModuleCatalog: DashboardModuleCardDefinition[] = [
-  createDashboardDataCardDefinition(herdModuleDefinition, ({ model, isLoading }) =>
-    createElement(HerdChart, { model, isLoading }),
-  ),
+export const dashboardModuleCatalog = defineDashboardModuleCatalog([
+  createDashboardDataCardDefinition(herdModuleDefinition),
+  createDashboardDataCardDefinition(milkYieldOneCModuleDefinition),
   createDashboardDataCardDefinition(milkYieldModuleDefinition),
   createDashboardDataCardDefinition(milkSalesModuleDefinition),
-  createDashboardDataCardDefinition(
-    reproductionModuleDefinition,
-    ({ model, isLoading }) =>
-      createElement(ReproductionChart, { model, isLoading }),
-  ),
-  createDashboardDataCardDefinition(cullingModuleDefinition, ({ model, isLoading }) =>
-    createElement(CullingChart, { model, isLoading }),
-  ),
-  createDashboardDataCardDefinition(healthModuleDefinition, ({ model, isLoading }) =>
-    createElement(HealthChart, { model, isLoading }),
-  ),
-  createComingSoonModule({
-    id: "transfer",
-    title: "Трансфер",
-  }),
-];
+  createDashboardDataCardDefinition(reproductionModuleDefinition),
+  createDashboardDataCardDefinition(cullingModuleDefinition),
+  createDashboardDataCardDefinition(healthModuleDefinition),
+  createDashboardDataCardDefinition(transferModuleDefinition),
+]);
+
+export function getDashboardModulesForFarm(farm: FarmName) {
+  const enabledModuleIds = new Set<string>(getDashboardModuleIdsForFarm(farm));
+
+  return dashboardModuleCatalog.filter((definition) => enabledModuleIds.has(definition.id));
+}

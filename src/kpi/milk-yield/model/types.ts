@@ -1,38 +1,15 @@
-import type { FarmName } from "@/shared/domain/dashboard-filters";
+import type { OperationalFarmName } from "@/shared/domain/dashboard-filters";
+export type { CowApiRecord } from "@/shared/domain/cow-record";
+export type {
+  AdditionalMilkingApiRecord,
+  MilkingApiRecord,
+} from "@/shared/domain/milking-record";
+export type { ReproductionApiRecord } from "@/shared/domain/reproduction-record";
 
-export type CowApiRecord = {
-  id: number;
-  date: string;
-  farm: Exclude<FarmName, "Мегаферма"> | string;
-  total_cows: number | null;
-  heifers_0_2: number | null;
-  heifers_2_6: number | null;
-  heifers_6_12: number | null;
-  heifers_12_18: number | null;
-  pregnant_heifer: number | null;
-  only_cows: number | null;
-  milk_cows: number | null;
-  dry_cows: number | null;
-};
-
-export type MilkingApiRecord = {
-  id: number;
-  date: string;
-  farm: Exclude<FarmName, "Мегаферма"> | string;
-  dmb: 1 | 2 | 3 | number;
-  cows: number | null;
-  first_milking: number | null;
-  second_milking: number | null;
-  third_milking: number | null;
-  milk_per_cow: number | null;
-};
-
-export type AdditionalMilkingApiRecord = {
-  id: number;
-  date: string;
-  farm: Exclude<FarmName, "Мегаферма"> | string;
-  feed_calves: number | null;
-  lact_days: number | null;
+export type MilkForCalvesOneCApiRecord = {
+  date_only: string;
+  farm_name: OperationalFarmName | string;
+  total_weight: number | null;
 };
 
 export type MilkYieldDmbNumber = 1 | 2 | 3;
@@ -42,11 +19,8 @@ export type MilkYieldMetricKey =
   | "gross_daily_total"
   | "daily_delta"
   | `dmb_${MilkYieldDmbNumber}_total`
-  | `dmb_${MilkYieldDmbNumber}_${MilkYieldMilkingSlot}_vs`
-  | `dmb_${MilkYieldDmbNumber}_${MilkYieldMilkingSlot}_unsorted`
+  | `dmb_${MilkYieldDmbNumber}_${MilkYieldMilkingSlot}`
   | `dmb_${MilkYieldDmbNumber}_cows`
-  | "unsorted_total"
-  | "vs_total"
   | "colostrum_total"
   | "average_lact_days"
   | "per_milk_cow"
@@ -54,11 +28,7 @@ export type MilkYieldMetricKey =
   | "feed_calves"
   | "milk_for_calves";
 
-export type MilkYieldRowVariant =
-  | "default"
-  | "section"
-  | "emphasis"
-  | "highlight";
+export type MilkYieldRowVariant = "default" | "section" | "emphasis" | "highlight";
 
 export type MilkYieldTableRow = {
   key: MilkYieldMetricKey;
@@ -70,7 +40,7 @@ export type MilkYieldTableRow = {
 };
 
 export type MilkYieldDashboardModel = {
-  farm: FarmName;
+  farm: OperationalFarmName;
   dateColumns: string[];
   hasData: boolean;
   emptyTitle: string | null;

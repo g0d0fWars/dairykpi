@@ -7,8 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "verify": "npm run build && npm run lint && npm run format:check && npm run check:encoding && npm run check:unused",
+    "check:encoding": "node scripts/find-mojibake.mjs",
+    "check:unused": "tsc -p tsconfig.app.json --noEmit --noUnusedLocals --noUnusedParameters",
+    "lint": "biome lint --files-ignore-unknown=true src scripts package.json vite.config.ts",
+    "format": "biome format --write --files-ignore-unknown=true src scripts package.json vite.config.ts",
+    "format:check": "biome format --files-ignore-unknown=true src scripts package.json vite.config.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.99.2",
@@ -20,22 +24,17 @@
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "tabulator-tables": "^6.4.0",
-    "tailwind-merge": "^3.5.0",
-    "xlsx": "^0.18.5"
+    "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.4.13",
     "@tailwindcss/vite": "^4.2.2",
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.2",
-    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^25.6.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "jsdom": "^29.0.2",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.3",
-    "vite": "^8.0.9",
-    "vitest": "^4.1.4"
+    "vite": "^8.0.9"
   }
 }

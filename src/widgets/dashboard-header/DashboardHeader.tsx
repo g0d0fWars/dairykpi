@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { BarChart3, Milk, Table2 } from "lucide-react";
+import { Home, Milk } from "lucide-react";
 
 type DashboardHeaderProps = {
   children: ReactNode;
+  moduleNavigation?: ReactNode;
   onHeightChange?: (height: number) => void;
 };
 
 export function DashboardHeader({
   children,
+  moduleNavigation,
   onHeightChange,
 }: DashboardHeaderProps) {
   const headerRef = useRef<HTMLElement | null>(null);
@@ -37,8 +39,7 @@ export function DashboardHeader({
       }
 
       updateHeaderHeight(
-        headerEntry.contentRect.height ||
-          headerElement.getBoundingClientRect().height,
+        headerEntry.contentRect.height || headerElement.getBoundingClientRect().height,
       );
     });
 
@@ -52,46 +53,35 @@ export function DashboardHeader({
   return (
     <header
       ref={headerRef}
-      className="fixed inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm shadow-slate-950/5 backdrop-blur-xl"
+      className="sticky inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm shadow-slate-950/5 backdrop-blur-xl"
     >
-      <div className="flex flex-col gap-3 px-5 py-3 xl:px-8">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="grid size-16 place-items-center rounded-2xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-900/10">
-              <Milk className="size-9" />
+      <div className="mx-auto flex w-full max-w-480 flex-col gap-2 px-4 py-2 md:px-6 lg:px-8">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+          <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-800 ring-1 ring-sky-900/10">
+              <Milk className="size-6" />
             </div>
-            <div>
-              <h1 className="font-['Trebuchet_MS'] text-2xl font-bold leading-tight text-slate-950 md:text-[1.7rem]">
+            <div className="min-w-0">
+              <h1 className="truncate font-['Trebuchet_MS'] text-xl font-bold leading-tight text-slate-950 md:text-2xl">
                 Аналитика МТК
               </h1>
-              <p className="text-sm font-medium text-slate-500">
+              <p className="truncate text-xs font-medium text-slate-500 md:text-sm">
                 Управление молочной фермой
               </p>
             </div>
+            <a
+              href="/hub"
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 shadow-sm transition hover:border-sky-700/30 hover:bg-sky-50/50 sm:h-12 sm:px-5"
+            >
+              <Home className="size-4" />
+              Главная
+            </a>
           </div>
 
           {children}
         </div>
 
-        <nav
-          aria-label="Разделы dashboard"
-          className="-mx-5 flex border-t border-slate-100 xl:-mx-8"
-        >
-          <button
-            type="button"
-            className="inline-flex min-w-52 cursor-pointer items-center justify-center gap-2 border-b-2 border-emerald-700 px-6 py-3 text-sm font-bold text-emerald-700"
-          >
-            <Table2 className="size-4" />
-            Таблицы
-          </button>
-          <button
-            type="button"
-            className="inline-flex min-w-52 cursor-pointer items-center justify-center gap-2 border-b-2 border-transparent border-l border-slate-100 px-6 py-3 text-sm font-semibold text-slate-500"
-          >
-            <BarChart3 className="size-4" />
-            Аналитика
-          </button>
-        </nav>
+        {moduleNavigation}
       </div>
     </header>
   );

@@ -1,4 +1,4 @@
-import { cva, type VariantProps } from "class-variance-authority";
+﻿import { cva, type VariantProps } from "class-variance-authority";
 import {
   cloneElement,
   isValidElement,
@@ -10,15 +10,14 @@ import {
 import { cn } from "@/shared/lib/class-names";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center gap-2 rounded-xl text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-50",
+  "inline-flex cursor-pointer items-center gap-2 rounded-xl text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       variant: {
-        default:
-          "bg-emerald-900 text-[#f8f3ea] shadow-md shadow-emerald-950/15 hover:bg-emerald-800",
-        ghost: "bg-transparent text-emerald-950 hover:bg-emerald-950/6",
+        default: "bg-sky-900 text-[#f8f3ea] shadow-md shadow-sky-950/15 hover:bg-sky-800",
+        ghost: "bg-transparent text-sky-950 hover:bg-sky-950/6",
         outline:
-          "border border-stone-300 bg-[#fffdf8] text-stone-900 hover:border-emerald-900/40 hover:bg-emerald-50",
+          "border border-stone-300 bg-[#fffdf8] text-stone-900 hover:border-sky-900/40 hover:bg-sky-50",
       },
       size: {
         default: "h-11 px-4 py-2",
@@ -60,7 +59,11 @@ export function Button(props: ButtonProps | AnchorButtonProps) {
 
   const { className, variant, size, children, type = "button", ...buttonProps } = props;
   return (
-    <button className={cn(buttonVariants({ variant, size }), className)} type={type} {...buttonProps}>
+    <button
+      className={cn(buttonVariants({ variant, size }), className)}
+      type={type}
+      {...buttonProps}
+    >
       {children}
     </button>
   );

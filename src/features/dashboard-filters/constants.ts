@@ -1,23 +1,23 @@
 import { addDays, format } from "date-fns";
-import type { DashboardFilters, FarmName } from "./types";
+import type { DashboardFilters, SelectableFarmName } from "./types";
 
-export const FARM_OPTIONS: FarmName[] = [
+export const FARM_OPTIONS: SelectableFarmName[] = [
   "Аршиновка",
   "Сердобск",
   "Наровчат",
   "Мегаферма",
 ];
 
-export function getTodayDateValue() {
-  return format(new Date(), "yyyy-MM-dd");
+export function getLatestAvailableDateValue() {
+  return format(addDays(new Date(), -1), "yyyy-MM-dd");
 }
 
 export function createDefaultFilters(): DashboardFilters {
-  const today = new Date();
+  const latestAvailableDate = addDays(new Date(), -1);
 
   return {
     farm: "Аршиновка",
-    dateFrom: format(addDays(today, -6), "yyyy-MM-dd"),
-    dateTo: getTodayDateValue(),
+    dateFrom: format(addDays(latestAvailableDate, -6), "yyyy-MM-dd"),
+    dateTo: format(latestAvailableDate, "yyyy-MM-dd"),
   };
 }

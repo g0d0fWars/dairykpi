@@ -1,6 +1,8 @@
 import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
-import { normalizeApiDate } from "@/shared/lib/date-normalization";
-import { buildDateColumns } from "@/shared/lib/date-range";
+import {
+  buildDailyMetricModel,
+  type DailyMetricDefinition,
+} from "@/shared/reporting/daily-metric-model";
 import type {
   CowApiRecord,
   HerdCompositionMetricKey,
@@ -8,15 +10,9 @@ import type {
   HerdMetricKey,
   HerdTableRow,
   HerdTrendChartData,
-  HerdTrendSeries,
 } from "./types";
 
-const HERD_METRICS: Array<{
-  key: HerdMetricKey;
-  label: string;
-  unit: string;
-  level: 0 | 1;
-}> = [
+const HERD_METRICS: Array<DailyMetricDefinition<HerdMetricKey, 0 | 1>> = [
   { key: "total_cows", label: "Поголовье КРС-всего", unit: "гол", level: 0 },
   { key: "heifers_0_2", label: "Телки 0-2", unit: "гол", level: 1 },
   { key: "heifers_2_6", label: "Телки 2-6", unit: "гол", level: 1 },
@@ -35,123 +31,34 @@ const HERD_COMPOSITION_METRICS: HerdCompositionMetricKey[] = HERD_METRICS.map(
 export function buildHerdDashboardModel(
   filters: DashboardFilters & { records: readonly CowApiRecord[] },
 ): HerdDashboardModel {
-  const dateColumns = buildDateColumns(filters.dateFrom, filters.dateTo);
-  const farmRecords = filters.records.filter((record) => record.farm === filters.farm);
-  const recordMap = new Map(
-    farmRecords.map((record) => [normalizeApiDate(record.date), record]),
-  );
-
-  const rows: HerdTableRow[] = HERD_METRICS.map((metric) => ({
-    key: metric.key,
-    label: metric.label,
-    unit: metric.unit,
-    level: metric.level,
-    values: Object.fromEntries(
-      dateColumns.map((dateColumn) => [
-        dateColumn,
-        recordMap.get(dateColumn)?.[metric.key] ?? null,
-      ]),
-    ),
-  }));
-
-  return {
-    farm: filters.farm,
-    dateColumns,
-    hasData: farmRecords.length > 0,
-    emptyTitle:
-      farmRecords.length > 0
-        ? null
-        : `Нет данных для МТК ${filters.farm} за выбранный период`,
-    rows,
-  };
+  return buildDailyMetricModel({
+    filters,
+    records: filters.records,
+    metrics: HERD_METRICS,
+    getRecordDate: (record) => record.date,
+    getRecordFarm: (record) => record.farm,
+    getMetricValue: (record, metricKey) => record[metricKey] ?? null,
+    createEmptyTitle: (farm) => `Нет данных для МТК ${farm} за выбранный период`,
+  });
 }
 
-export function buildHerdTrendSeries(model: HerdDashboardModel): HerdTrendSeries[] {
-  const chartData = buildHerdTrendChartData(model);
-
-  return chartData.composition.map((item) => ({
-    id: item.id,
-    name: item.name,
-    data: item.percentages,
-  }));
-}
-
-export function buildHerdTotalAxisBounds(values: Array<number | null>) {
-  const numericValues = values.filter((value): value is number => value != null);
-
-  if (numericValues.length === 0) {
-    return {
-      min: 0,
-      max: 100,
-    };
-  }
-
-  const minValue = Math.min(...numericValues);
-  const maxValue = Math.max(...numericValues);
-
-  if (minValue === maxValue) {
-    const padding = Math.max(Math.round(Math.max(maxValue, 1) * 0.03), 10);
-
-    return {
-      min: Math.max(0, minValue - padding),
-      max: maxValue + padding,
-    };
-  }
-
-  const padding = Math.max(Math.round((maxValue - minValue) * 0.4), 10);
-
-  return {
-    min: Math.max(0, minValue - padding),
-    max: maxValue + padding,
-  };
-}
-
-function findFirstPositiveValueDateIndex(
-  row: HerdTableRow,
-  dateColumns: string[],
-) {
+function findFirstPositiveValueDateIndex(row: HerdTableRow, dateColumns: string[]) {
   return dateColumns.findIndex((dateColumn) => {
     const value = row.values[dateColumn];
     return value != null && value > 0;
   });
 }
 
-export function buildHerdTrendChartData(
-  model: HerdDashboardModel,
-): HerdTrendChartData {
+export function buildHerdTrendChartData(model: HerdDashboardModel): HerdTrendChartData {
   const rowMap = new Map(model.rows.map((row) => [row.key, row]));
   const totalCowsRow = rowMap.get("total_cows");
 
   if (!totalCowsRow) {
     return {
       composition: [],
-      totalHerd: {
-        name: "",
-        data: model.dateColumns.map(() => null),
-      },
-      totalHerdDelta: model.dateColumns.map(() => null),
     };
   }
 
-  const totalHerd = {
-    name: totalCowsRow.label,
-    data: model.dateColumns.map(
-      (dateColumn) => totalCowsRow.values[dateColumn] ?? null,
-    ),
-  };
-  const totalHerdDelta = totalHerd.data.map((value, index) => {
-    if (index === 0 || value == null) {
-      return null;
-    }
-
-    const previousValue = totalHerd.data[index - 1];
-
-    if (previousValue == null) {
-      return null;
-    }
-
-    return value - previousValue;
-  });
   const composition = HERD_COMPOSITION_METRICS.flatMap((metricKey) => {
     const row = rowMap.get(metricKey);
 
@@ -161,8 +68,7 @@ export function buildHerdTrendChartData(
 
     const baselineDateIndex = findFirstPositiveValueDateIndex(row, model.dateColumns);
     const baselineDateColumn = model.dateColumns[baselineDateIndex];
-    const baselineValue =
-      baselineDateColumn == null ? null : row.values[baselineDateColumn];
+    const baselineValue = baselineDateColumn == null ? null : row.values[baselineDateColumn];
 
     return [
       {
@@ -191,16 +97,12 @@ export function buildHerdTrendChartData(
 
           return (metricValue / baselineValue) * 100;
         }),
-        values: model.dateColumns.map(
-          (dateColumn) => row.values[dateColumn] ?? null,
-        ),
+        values: model.dateColumns.map((dateColumn) => row.values[dateColumn] ?? null),
       },
     ];
   });
 
   return {
     composition,
-    totalHerd,
-    totalHerdDelta,
   };
 }

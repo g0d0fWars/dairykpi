@@ -1,22 +1,20 @@
+import { createDashboardQueryOptions } from "@/shared/api/dashboard-query-options";
 import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
-import { createDataModuleDefinition } from "@/shared/reporting/create-data-module-definition";
+import type { DashboardDataModuleDefinition } from "@/shared/reporting/module-definition";
 import { fetchHealthRecords } from "../api/fetch-records";
 import { buildHealthDashboardModel } from "../model/build-dashboard-model";
 import { buildHealthTableConfig } from "../model/build-table-config";
 import type { HealthDashboardModel } from "../model/types";
 
-export const healthModuleDefinition = createDataModuleDefinition<
-  Awaited<ReturnType<typeof fetchHealthRecords>>,
-  HealthDashboardModel
->({
+export const healthModuleDefinition = {
   id: "health",
   title: "Здоровье стада",
   availability: "data" as const,
   createQuery(filters: DashboardFilters) {
-    return {
+    return createDashboardQueryOptions({
       queryKey: ["health", filters.farm, filters.dateFrom, filters.dateTo] as const,
       queryFn: () => fetchHealthRecords(filters),
-    };
+    });
   },
   buildModel({
     data,
@@ -31,4 +29,7 @@ export const healthModuleDefinition = createDataModuleDefinition<
     });
   },
   buildTableConfig: buildHealthTableConfig,
-});
+} satisfies DashboardDataModuleDefinition<
+  Awaited<ReturnType<typeof fetchHealthRecords>>,
+  HealthDashboardModel
+>;

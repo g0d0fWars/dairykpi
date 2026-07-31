@@ -1,5 +1,5 @@
 import * as echarts from "echarts/core";
-import { HeatmapChart, LineChart } from "echarts/charts";
+import { HeatmapChart } from "echarts/charts";
 import {
   GridComponent,
   LegendComponent,
@@ -9,7 +9,6 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 
 echarts.use([
-  LineChart,
   HeatmapChart,
   GridComponent,
   LegendComponent,

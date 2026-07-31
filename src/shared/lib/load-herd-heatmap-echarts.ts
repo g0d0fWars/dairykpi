@@ -3,9 +3,7 @@ export async function loadHerdHeatmapEcharts() {
   return echarts.dashboardHerdHeatmapEcharts;
 }
 
-export type DashboardHerdHeatmapEChartsModule = Awaited<
-  ReturnType<typeof loadHerdHeatmapEcharts>
->;
+export type DashboardHerdHeatmapEChartsModule = Awaited<ReturnType<typeof loadHerdHeatmapEcharts>>;
 export type DashboardHerdHeatmapEChartsInstance = ReturnType<
   DashboardHerdHeatmapEChartsModule["init"]
 >;

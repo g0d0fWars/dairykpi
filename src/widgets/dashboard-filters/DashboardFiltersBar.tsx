@@ -1,9 +1,6 @@
-import { Calendar, ChevronDown, Download } from "lucide-react";
-import { useState } from "react";
-import {
-  FARM_OPTIONS,
-  getTodayDateValue,
-} from "@/features/dashboard-filters/constants";
+import { Calendar, ChartPie, ChevronDown, Download, Table2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FARM_OPTIONS, getLatestAvailableDateValue } from "@/features/dashboard-filters/constants";
 import { formatDisplayDate } from "@/features/dashboard-filters/date-input";
 import type { DashboardFilters } from "@/features/dashboard-filters/types";
 import { cn } from "@/shared/lib/class-names";
@@ -13,12 +10,11 @@ import { QuickRangeMenu } from "./QuickRangeMenu";
 
 type DashboardFiltersBarProps = {
   filters: DashboardFilters;
-  onChange: <K extends keyof DashboardFilters>(
-    key: K,
-    value: DashboardFilters[K],
-  ) => void;
-  onExport?: () => void;
+  onChange: <K extends keyof DashboardFilters>(key: K, value: DashboardFilters[K]) => void;
+  onExport?: () => void | Promise<void>;
   isExportDisabled?: boolean;
+  isAnalyticsActive?: boolean;
+  onToggleAnalytics?: () => void;
 };
 
 type OpenPanel = "farm" | "period" | null;
@@ -28,12 +24,39 @@ export function DashboardFiltersBar({
   onChange,
   onExport,
   isExportDisabled = false,
+  isAnalyticsActive = false,
+  onToggleAnalytics,
 }: DashboardFiltersBarProps) {
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null);
-  const today = getTodayDateValue();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const latestAvailableDate = getLatestAvailableDateValue();
   const periodLabel = `${formatDisplayDate(filters.dateFrom)} — ${formatDisplayDate(
     filters.dateTo,
   )}`;
+
+  useEffect(() => {
+    if (openPanel === null) {
+      return;
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const container = containerRef.current;
+
+      if (!container || !(event.target instanceof Node)) {
+        return;
+      }
+
+      if (!container.contains(event.target)) {
+        setOpenPanel(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [openPanel]);
 
   function togglePanel(panel: Exclude<OpenPanel, null>) {
     setOpenPanel((currentPanel) => (currentPanel === panel ? null : panel));
@@ -45,7 +68,10 @@ export function DashboardFiltersBar({
   }
 
   return (
-    <div className="relative flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-end">
+    <div
+      ref={containerRef}
+      className="relative flex min-w-0 flex-wrap gap-3 xl:items-center xl:justify-end"
+    >
       <FilterBarSummary filters={filters} />
       <FarmSelect
         value={filters.farm}
@@ -64,10 +90,10 @@ export function DashboardFiltersBar({
           aria-expanded={openPanel === "period"}
           aria-haspopup="dialog"
           onClick={() => togglePanel("period")}
-          className="inline-flex h-12 w-full min-w-[19rem] cursor-pointer items-center justify-between gap-3 rounded-xl border border-emerald-900/20 bg-white px-4 text-left text-sm font-semibold text-slate-900 shadow-sm transition hover:border-emerald-700/50 hover:bg-emerald-50/40 lg:w-auto"
+          className="inline-flex h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-xl border border-sky-900/20 bg-white px-4 text-left text-sm font-semibold text-slate-900 shadow-sm transition hover:border-sky-700/50 hover:bg-sky-50/40 sm:min-w-[19rem] lg:w-auto"
         >
           <span className="inline-flex items-center gap-2">
-            <Calendar className="size-4 text-emerald-700" />
+            <Calendar className="size-4 text-sky-700" />
             <span className="text-slate-500">Период</span>
           </span>
           <span>{periodLabel}</span>
@@ -82,21 +108,36 @@ export function DashboardFiltersBar({
         {openPanel === "period" ? (
           <QuickRangeMenu
             filters={filters}
-            today={today}
+            latestAvailableDate={latestAvailableDate}
             onApplyRange={setRange}
-            onDateFromChange={(dateFrom) => onChange("dateFrom", dateFrom)}
-            onDateToChange={(dateTo) => onChange("dateTo", dateTo)}
             onClose={() => setOpenPanel(null)}
           />
         ) : null}
       </div>
+
+      {onToggleAnalytics ? (
+        <button
+          type="button"
+          onClick={onToggleAnalytics}
+          aria-pressed={isAnalyticsActive}
+          className={cn(
+            "inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border px-5 text-sm font-bold shadow-sm transition",
+            isAnalyticsActive
+              ? "border-sky-800 bg-sky-900 text-white hover:bg-sky-800"
+              : "border-slate-200 bg-white text-slate-800 hover:border-sky-700/30 hover:bg-sky-50/50",
+          )}
+        >
+          {isAnalyticsActive ? <Table2 className="size-4" /> : <ChartPie className="size-4" />}
+          {isAnalyticsActive ? "Таблицы" : "Аналитика"}
+        </button>
+      ) : null}
 
       <button
         type="button"
         onClick={onExport}
         disabled={isExportDisabled}
         className={cn(
-          "inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-bold text-slate-800 shadow-sm transition hover:border-emerald-700/30 hover:bg-emerald-50/50",
+          "inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-bold text-slate-800 shadow-sm transition hover:border-sky-700/30 hover:bg-sky-50/50",
           isExportDisabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         )}
       >

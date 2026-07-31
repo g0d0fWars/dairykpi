@@ -1,6 +1,6 @@
 import { format, isValid, parseISO } from "date-fns";
 import { startTransition, useEffect, useState } from "react";
-import { createDefaultFilters, FARM_OPTIONS, getTodayDateValue } from "./constants";
+import { createDefaultFilters, FARM_OPTIONS, getLatestAvailableDateValue } from "./constants";
 import type { DashboardFilters } from "./types";
 
 function isFarmName(value: string): value is DashboardFilters["farm"] {
@@ -17,11 +17,11 @@ function isDateValue(value: string) {
 }
 
 function normalizeFilters(filters: DashboardFilters): DashboardFilters {
-  const today = getTodayDateValue();
+  const latestAvailableDate = getLatestAvailableDateValue();
   const normalizedFilters = {
     ...filters,
-    dateFrom: filters.dateFrom > today ? today : filters.dateFrom,
-    dateTo: filters.dateTo > today ? today : filters.dateTo,
+    dateFrom: filters.dateFrom > latestAvailableDate ? latestAvailableDate : filters.dateFrom,
+    dateTo: filters.dateTo > latestAvailableDate ? latestAvailableDate : filters.dateTo,
   };
 
   if (normalizedFilters.dateTo < normalizedFilters.dateFrom) {
@@ -72,9 +72,7 @@ function writeFiltersToUrl(filters: DashboardFilters) {
 }
 
 export function useDashboardFilters() {
-  const [filters, setFilters] = useState<DashboardFilters>(() =>
-    readFiltersFromUrl(),
-  );
+  const [filters, setFilters] = useState<DashboardFilters>(() => readFiltersFromUrl());
 
   useEffect(() => {
     writeFiltersToUrl(filters);
@@ -97,10 +95,7 @@ export function useDashboardFilters() {
     };
   }, []);
 
-  function updateFilter<K extends keyof DashboardFilters>(
-    key: K,
-    value: DashboardFilters[K],
-  ) {
+  function updateFilter<K extends keyof DashboardFilters>(key: K, value: DashboardFilters[K]) {
     startTransition(() => {
       setFilters((currentFilters) =>
         normalizeFilters({

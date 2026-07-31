@@ -1,23 +1,5 @@
 import type { FarmName } from "@/shared/domain/dashboard-filters";
-
-export type ReproductionApiRecord = {
-  id: number;
-  date: string;
-  farm: Exclude<FarmName, "Мегаферма"> | string;
-  abort: number | null;
-  bulls_from_cows: number | null;
-  bulls_from_heifers: number | null;
-  conception_cows: number | null;
-  conception_heifers: number | null;
-  cows_from_cows: number | null;
-  cows_from_heifers: number | null;
-  dead_cows: number | null;
-  dead_heifers: number | null;
-  preg_rate_cows: number | null;
-  preg_rate_heifers: number | null;
-  reproduction_cows: number | null;
-  reproduction_heifers: number | null;
-};
+export type { ReproductionApiRecord } from "@/shared/domain/reproduction-record";
 
 export type ReproductionMetricKey =
   | "preg_rate_cows"
@@ -39,7 +21,7 @@ export type ReproductionMetricKey =
   | "offspring_from_cows_bulls"
   | "stillbirth_total"
   | "stillbirth_heifers"
-  | "stillbirth_cows"
+  | "stillbirth_bulls"
   | "abort";
 
 export type ReproductionTableRow = {
@@ -56,10 +38,4 @@ export type ReproductionDashboardModel = {
   hasData: boolean;
   emptyTitle: string | null;
   rows: ReproductionTableRow[];
-};
-
-export type ReproductionTrendSeries = {
-  id: ReproductionMetricKey;
-  name: string;
-  data: Array<number | null>;
 };

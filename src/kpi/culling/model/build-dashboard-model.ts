@@ -1,122 +1,137 @@
-import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
+import { format, parseISO, subDays } from "date-fns";
+import type {
+  DashboardFilters,
+  FarmName,
+  OperationalDashboardFilters,
+  OperationalFarmName,
+} from "@/shared/domain/dashboard-filters";
+import type { ReproductionApiRecord } from "@/shared/domain/reproduction-record";
 import { normalizeApiDate } from "@/shared/lib/date-normalization";
 import { buildDateColumns } from "@/shared/lib/date-range";
+import {
+  buildDailyMetricModel,
+  type DailyMetricDefinition,
+} from "@/shared/reporting/daily-metric-model";
+import { buildDateValueRecord } from "@/shared/reporting/date-value-record";
+import { buildDateRecordMap } from "@/shared/reporting/time-series";
 import type {
+  CowSaleSummaryApiRecord,
   CullingApiRecord,
   CullingDashboardModel,
   CullingMetricKey,
   CullingRowVariant,
-  CullingTableRow,
-  CullingTrendSeries,
 } from "./types";
+import { getMegafarmCullingMetricValue, MEGAFARM_CULLING_METRICS } from "./megafarm-profile";
 
-const CULLING_METRICS: Array<{
-  key: CullingMetricKey;
-  label: string;
-  unit: string;
-  level: 0 | 1 | 2;
-  variant: CullingRowVariant;
-}> = [
+export const BULLS_FOR_SALE_BALANCE_START_DATE = "2026-06-01";
+
+const CULLING_METRICS: Array<
+  DailyMetricDefinition<CullingMetricKey, 0 | 1 | 2> & {
+    variant: CullingRowVariant;
+  }
+> = [
   { key: "dead_total", label: "Падеж", unit: "гол", level: 0, variant: "section" },
-  { key: "dead_cows", label: "коровы", unit: "гол", level: 1, variant: "default" },
-  {
-    key: "dead_fresh_cows",
-    label: "новотел (до 60 дней лактации)",
-    unit: "гол",
-    level: 1,
-    variant: "default",
-  },
-  {
-    key: "dead_no_bred",
-    label: "низкопродуктивные, непригодные к воспроизводству (NO BRED)",
-    unit: "гол",
-    level: 1,
-    variant: "default",
-  },
-  {
-    key: "dead_productive_cows",
-    label: "продуктивные коровы (иные категории)",
-    unit: "гол",
-    level: 1,
-    variant: "default",
-  },
-  { key: "dead_pregnant_heifer", label: "нетели", unit: "гол", level: 1, variant: "default" },
-  { key: "dead_heifers", label: "телки", unit: "гол", level: 1, variant: "default" },
-  { key: "dead_bulls", label: "бычки", unit: "гол", level: 1, variant: "default" },
+  { key: "dead_heifers", label: "Телки", unit: "гол", level: 1, variant: "default" },
+  { key: "dead_bulls", label: "Бычки", unit: "гол", level: 1, variant: "default" },
   { key: "culled_total", label: "Реализация КРС", unit: "гол", level: 0, variant: "section" },
   {
-    key: "culled_cows",
-    label: "коровы внеплановая выбраковка",
-    unit: "гол",
-    level: 1,
-    variant: "emphasis",
-  },
-  {
     key: "culled_fresh_cows",
-    label: "новотел (до 60 дней лактации)",
+    label: "Новотел",
     unit: "гол",
     level: 1,
     variant: "default",
   },
   {
-    key: "culled_productive_cows",
-    label: "иные продуктивные коровы",
-    unit: "гол",
-    level: 1,
-    variant: "default",
-  },
-  { key: "culled_no_bred", label: "no bred внеплановые", unit: "гол", level: 1, variant: "default" },
-  {
-    key: "planned_culled_cows_to_meat",
-    label: "коровы плановая выбраковка на Мясокомбинат",
-    unit: "гол",
-    level: 1,
-    variant: "highlight",
-  },
-  {
-    key: "planned_culled_no_bred",
-    label: "низкопродуктивные, непригодные к воспроизводству (NO BRED)",
+    key: "culled_cows",
+    label: "Продуктивные",
     unit: "гол",
     level: 1,
     variant: "default",
   },
   {
-    key: "planned_culled_productive_cows",
-    label: "продуктивные коровы (иные категории)",
+    key: "culled_no_bred",
+    label: "NO BRED",
     unit: "гол",
     level: 1,
     variant: "default",
   },
   {
     key: "culled_pregnant_heifer",
-    label: "нетель внеплановая выбраковка",
+    label: "Нетели",
     unit: "гол",
     level: 1,
     variant: "default",
   },
   {
-    key: "planned_culled_pregnant_heifer_to_meat",
-    label: "нетели плановая выбраковка на Мясокомбинат",
-    unit: "гол",
-    level: 1,
-    variant: "highlight",
-  },
-  {
     key: "culled_heifers",
-    label: "телки (до 18мес)",
+    label: "Телки (до 18мес)",
     unit: "гол",
     level: 1,
     variant: "emphasis",
   },
-  { key: "culled_heifers_0_2", label: "в т.ч. телки 0-2", unit: "гол", level: 2, variant: "default" },
-  { key: "culled_heifers_2_6", label: "в т.ч. телки 2-6", unit: "гол", level: 2, variant: "default" },
-  { key: "culled_heifers_6_12", label: "в т.ч. телки 6-12", unit: "гол", level: 2, variant: "default" },
-  { key: "culled_heifers_12_18", label: "в т.ч. телки 12-18", unit: "гол", level: 2, variant: "default" },
-  { key: "culled_bulls", label: "бычки (до 12мес)", unit: "гол", level: 1, variant: "default" },
+  {
+    key: "culled_heifers_0_2",
+    label: "в т.ч. телки 0-2",
+    unit: "гол",
+    level: 2,
+    variant: "default",
+  },
+  {
+    key: "culled_heifers_2_6",
+    label: "в т.ч. телки 2-6",
+    unit: "гол",
+    level: 2,
+    variant: "default",
+  },
+  {
+    key: "culled_heifers_6_12",
+    label: "в т.ч. телки 6-12",
+    unit: "гол",
+    level: 2,
+    variant: "default",
+  },
+  {
+    key: "culled_heifers_12_18",
+    label: "в т.ч. телки 12-18",
+    unit: "гол",
+    level: 2,
+    variant: "default",
+  },
+  { key: "culled_bulls", label: "Бычки (до 12мес)", unit: "гол", level: 1, variant: "default" },
 ];
+
+const BULLS_FOR_SALE_BALANCE_METRIC: DailyMetricDefinition<"bulls_for_sale_balance", 0> & {
+  variant: CullingRowVariant;
+} = {
+  key: "bulls_for_sale_balance",
+  label: "Остаток бычков к реализации",
+  unit: "гол",
+  level: 0,
+  variant: "highlight",
+};
 
 function getNumber(value: number | null | undefined) {
   return value ?? 0;
+}
+
+function getPreviousDateColumn(dateColumn: string) {
+  return format(subDays(parseISO(dateColumn), 1), "yyyy-MM-dd");
+}
+
+function getCalculationDateFrom(dateFrom: string) {
+  return dateFrom <= BULLS_FOR_SALE_BALANCE_START_DATE
+    ? dateFrom
+    : BULLS_FOR_SALE_BALANCE_START_DATE;
+}
+
+export function getCullingDataDateFrom(dateFrom: string) {
+  return getCalculationDateFrom(dateFrom);
+}
+
+function isDateInRange(date: string, dateFrom: string, dateTo: string) {
+  const normalizedDate = normalizeApiDate(date);
+
+  return normalizedDate >= dateFrom && normalizedDate <= dateTo;
 }
 
 function getMetricValue(record: CullingApiRecord, metricKey: CullingMetricKey) {
@@ -124,86 +139,255 @@ function getMetricValue(record: CullingApiRecord, metricKey: CullingMetricKey) {
     case "dead_total":
       return (
         getNumber(record.dead_cows) +
+        getNumber(record.dead_fresh_cows) +
+        getNumber(record.dead_no_bred) +
         getNumber(record.dead_pregnant_heifer) +
         getNumber(record.dead_heifers) +
         getNumber(record.dead_bulls)
       );
-    case "dead_productive_cows":
-      return Math.max(
-        getNumber(record.dead_cows) -
-          getNumber(record.dead_fresh_cows) -
-          getNumber(record.dead_no_bred),
-        0,
-      );
     case "culled_total":
       return (
         getNumber(record.culled_cows) +
-        getNumber(record.culled_pregnant_heifer) +
-        getNumber(record.culled_heifers) +
-        getNumber(record.culled_bulls)
+        getNumber(record.culled_fresh_cows) +
+        getNumber(record.culled_no_bred)
       );
-    case "culled_productive_cows":
-      return Math.max(
-        getNumber(record.culled_cows) -
-          getNumber(record.culled_fresh_cows) -
-          getNumber(record.culled_no_bred),
-        0,
-      );
-    case "planned_culled_cows_to_meat":
-    case "planned_culled_no_bred":
-    case "planned_culled_productive_cows":
-    case "planned_culled_pregnant_heifer_to_meat":
     case "culled_heifers_0_2":
     case "culled_heifers_2_6":
     case "culled_heifers_6_12":
     case "culled_heifers_12_18":
+      return record[metricKey] ?? null;
+    case "planned_cows":
+    case "unplanned_cows":
       return null;
+    case "bulls_for_sale_balance":
+      return record.bulls_for_sale_balance ?? null;
     default:
       return record[metricKey];
   }
 }
 
-export function buildCullingDashboardModel(
-  filters: DashboardFilters & { records: readonly CullingApiRecord[] },
-): CullingDashboardModel {
-  const dateColumns = buildDateColumns(filters.dateFrom, filters.dateTo);
-  const farmRecords = filters.records.filter((record) => record.farm === filters.farm);
-  const recordMap = new Map(
-    farmRecords.map((record) => [normalizeApiDate(record.date), record]),
+function buildBullsForSaleBalanceEditableValueMetadata({
+  dateColumns,
+  cullingRecordMap,
+}: {
+  dateColumns: readonly string[];
+  cullingRecordMap: ReadonlyMap<string, CullingApiRecord>;
+}) {
+  return Object.fromEntries(
+    dateColumns.map((dateColumn) => [
+      dateColumn,
+      {
+        id: cullingRecordMap.get(dateColumn)?.id ?? null,
+      },
+    ]),
   );
+}
 
-  const rows: CullingTableRow[] = CULLING_METRICS.map((metric) => ({
-    key: metric.key,
-    label: metric.label,
-    unit: metric.unit,
-    level: metric.level,
-    variant: metric.variant,
-    values: Object.fromEntries(
-      dateColumns.map((dateColumn) => {
-        const record = recordMap.get(dateColumn);
-        return [dateColumn, record ? getMetricValue(record, metric.key) : null];
-      }),
-    ),
-  }));
+function buildBullsForSaleBalanceRollingValueDependencies({
+  dateColumns,
+  cullingRecordMap,
+  reproductionRecordMap,
+}: {
+  dateColumns: readonly string[];
+  cullingRecordMap: ReadonlyMap<string, CullingApiRecord>;
+  reproductionRecordMap: ReadonlyMap<string, ReproductionApiRecord>;
+}) {
+  return Object.fromEntries(
+    dateColumns.map((dateColumn) => {
+      const cullingRecord = cullingRecordMap.get(dateColumn);
+      const reproductionRecord = reproductionRecordMap.get(dateColumn);
+
+      return [
+        dateColumn,
+        {
+          previousColumnId: getPreviousDateColumn(dateColumn),
+          addend:
+            getNumber(reproductionRecord?.bulls_from_cows) +
+            getNumber(reproductionRecord?.bulls_from_heifers),
+          subtrahend: getNumber(cullingRecord?.culled_bulls),
+        },
+      ];
+    }),
+  );
+}
+
+function buildBullsForSaleBalanceRow({
+  filters,
+  records,
+  reproductionRecords,
+  dateColumns,
+}: {
+  filters: OperationalDashboardFilters;
+  records: readonly CullingApiRecord[];
+  reproductionRecords: readonly ReproductionApiRecord[];
+  dateColumns: readonly string[];
+}): CullingDashboardModel["rows"][number] {
+  const calculationDateColumns = buildDateColumns(
+    getCalculationDateFrom(filters.dateFrom),
+    filters.dateTo,
+  );
+  const displayedDates = new Set(dateColumns);
+  const cullingRecordMap = buildDateRecordMap(
+    records.filter((record) => record.farm === filters.farm),
+    (record) => record.date,
+  );
+  const reproductionRecordMap = buildDateRecordMap(
+    reproductionRecords.filter((record) => record.farm === filters.farm),
+    (record) => record.date,
+  );
+  const values = buildDateValueRecord(dateColumns, () => null as number | null);
+  let runningBalance: number | null = null;
+
+  for (const dateColumn of calculationDateColumns) {
+    const cullingRecord = cullingRecordMap.get(dateColumn);
+    const reproductionRecord = reproductionRecordMap.get(dateColumn);
+    const manualBalance = cullingRecord?.bulls_for_sale_balance ?? null;
+
+    if (manualBalance != null) {
+      runningBalance = manualBalance;
+    } else if (runningBalance != null) {
+      runningBalance =
+        runningBalance +
+        getNumber(reproductionRecord?.bulls_from_cows) +
+        getNumber(reproductionRecord?.bulls_from_heifers) -
+        getNumber(cullingRecord?.culled_bulls);
+    }
+
+    if (displayedDates.has(dateColumn)) {
+      values[dateColumn] = runningBalance;
+    }
+  }
 
   return {
-    farm: filters.farm,
-    dateColumns,
-    hasData: farmRecords.length > 0,
-    emptyTitle:
-      farmRecords.length > 0
-        ? null
-        : `Нет данных для МТК ${filters.farm} по выбранному периоду`,
-    rows,
+    ...BULLS_FOR_SALE_BALANCE_METRIC,
+    editableValueMetadata: buildBullsForSaleBalanceEditableValueMetadata({
+      dateColumns,
+      cullingRecordMap,
+    }),
+    rollingValueDependencies: buildBullsForSaleBalanceRollingValueDependencies({
+      dateColumns,
+      cullingRecordMap,
+      reproductionRecordMap,
+    }),
+    values,
   };
 }
 
-export function buildCullingTrendSeries(
-  model: CullingDashboardModel,
-): CullingTrendSeries[] {
-  return model.rows.map((row) => ({
-    id: row.key,
-    name: row.label,
-    data: model.dateColumns.map((dateColumn) => row.values[dateColumn] ?? null),
+const COW_SALE_METRICS = [
+  {
+    key: "planned_cows",
+    label: "Коровы (плановые: вес ≥ 600 кг/гол и цена ≥ 152 руб./кг)",
+  },
+  {
+    key: "unplanned_cows",
+    label: "Коровы (внеплановые: вес < 600 кг/гол или цена < 152 руб./кг)",
+  },
+] as const;
+
+function buildCowSaleRows({
+  farm,
+  records,
+  dateColumns,
+}: {
+  farm: string;
+  records: readonly CowSaleSummaryApiRecord[];
+  dateColumns: readonly string[];
+}): CullingDashboardModel["rows"] {
+  const recordMap = buildDateRecordMap(
+    records.filter((record) => record.farm === farm),
+    (record) => record.date,
+  );
+
+  return COW_SALE_METRICS.map((metric) => ({
+    ...metric,
+    unit: "гол",
+    level: 0,
+    variant: "section",
+    values: buildDateValueRecord(dateColumns, (dateColumn) => {
+      const record = recordMap.get(dateColumn);
+      return record?.[metric.key] ?? null;
+    }),
   }));
+}
+
+export function buildCullingDashboardModel(
+  filters: DashboardFilters & {
+    records: readonly CullingApiRecord[];
+    reproductionRecords: readonly ReproductionApiRecord[];
+    cowSaleRecords: readonly CowSaleSummaryApiRecord[];
+  },
+): CullingDashboardModel {
+  if (filters.farm === "Мегаферма") {
+    const displayRecords = filters.records.filter((record) =>
+      isDateInRange(record.date, filters.dateFrom, filters.dateTo),
+    );
+
+    return buildDailyMetricModel<
+      FarmName,
+      CullingApiRecord,
+      (typeof MEGAFARM_CULLING_METRICS)[number],
+      { variant: CullingRowVariant }
+    >({
+      filters,
+      records: displayRecords,
+      metrics: MEGAFARM_CULLING_METRICS,
+      getRecordDate: (record) => record.date,
+      getRecordFarm: (record) => record.farm,
+      getMetricValue: getMegafarmCullingMetricValue,
+      getRowExtra: (metric) => ({
+        variant: metric.variant,
+      }),
+    });
+  }
+
+  const operationalFilters: OperationalDashboardFilters = {
+    farm: filters.farm,
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+  };
+  const displayRecords = filters.records.filter((record) =>
+    isDateInRange(record.date, filters.dateFrom, filters.dateTo),
+  );
+  const model = buildDailyMetricModel<
+    OperationalFarmName,
+    CullingApiRecord,
+    (typeof CULLING_METRICS)[number],
+    { variant: CullingRowVariant }
+  >({
+    filters: operationalFilters,
+    records: displayRecords,
+    metrics: CULLING_METRICS,
+    getRecordDate: (record) => record.date,
+    getRecordFarm: (record) => record.farm,
+    getMetricValue,
+    getRowExtra: (metric) => ({
+      variant: metric.variant,
+    }),
+  });
+
+  const cowSaleRows = buildCowSaleRows({
+    farm: filters.farm,
+    records: filters.cowSaleRecords,
+    dateColumns: model.dateColumns,
+  });
+  const cowSaleInsertIndex =
+    model.rows.findIndex((row) => row.key === "culled_pregnant_heifer") + 1;
+
+  return {
+    ...model,
+    hasData:
+      model.hasData ||
+      cowSaleRows.some((row) => Object.values(row.values).some((value) => value != null)),
+    rows: [
+      ...model.rows.slice(0, cowSaleInsertIndex),
+      ...cowSaleRows,
+      ...model.rows.slice(cowSaleInsertIndex),
+      buildBullsForSaleBalanceRow({
+        filters: operationalFilters,
+        records: filters.records,
+        reproductionRecords: filters.reproductionRecords,
+        dateColumns: model.dateColumns,
+      }),
+    ],
+  };
 }
