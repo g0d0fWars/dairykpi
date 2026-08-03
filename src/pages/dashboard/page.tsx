@@ -11,6 +11,7 @@ import { ScrollToTopButton } from "@/widgets/scroll-to-top/ScrollToTopButton";
 import type { DashboardView } from "./lib/build-dashboard-module-queries";
 import { buildDashboardExportSheets } from "./lib/build-dashboard-export";
 import { useDashboardModuleQueries } from "./lib/use-dashboard-module-queries";
+import { useDashboardScheduledRefresh } from "./lib/use-dashboard-scheduled-refresh";
 
 export function DashboardPage() {
   const { filters, updateFilter } = useDashboardFilters();
@@ -35,6 +36,10 @@ export function DashboardPage() {
     modules: dataModules,
     filters: deferredFilters,
     activeView: resolvedActiveView,
+  });
+  useDashboardScheduledRefresh({
+    modules: dataModules,
+    filters: deferredFilters,
   });
   const isModuleStackPending =
     deferredFilters.farm !== filters.farm ||

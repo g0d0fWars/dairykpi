@@ -1,7 +1,4 @@
-import {
-  createDashboardQueryOptions,
-  DASHBOARD_MANUAL_ENTRY_REFETCH_INTERVAL_MS,
-} from "@/shared/api/dashboard-query-options";
+import { createDashboardQueryOptions } from "@/shared/api/dashboard-query-options";
 import { createCowRecordsQueryOptions } from "@/shared/api/fetch-cow-records";
 import {
   type DashboardFilters,
@@ -26,8 +23,6 @@ export const milkYieldOneCModuleDefinition = {
         fetchMilkYieldOneCDashboardRecords(operationalFilters, () =>
           client.ensureQueryData(createCowRecordsQueryOptions(operationalFilters)),
         ),
-      refetchInterval: DASHBOARD_MANUAL_ENTRY_REFETCH_INTERVAL_MS,
-      refetchIntervalInBackground: true,
     });
   },
   buildModel({

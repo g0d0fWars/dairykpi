@@ -1,7 +1,4 @@
-import {
-  DASHBOARD_MANUAL_ENTRY_REFETCH_INTERVAL_MS,
-  createDashboardQueryOptions,
-} from "@/shared/api/dashboard-query-options";
+import { createDashboardQueryOptions } from "@/shared/api/dashboard-query-options";
 import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
 import type { DashboardDataModuleDefinition } from "@/shared/reporting/module-definition";
 import { fetchTransferRecords } from "../api/fetch-records";
@@ -17,8 +14,6 @@ export const transferModuleDefinition = {
     return createDashboardQueryOptions({
       queryKey: ["transfer", filters.farm, filters.dateFrom, filters.dateTo] as const,
       queryFn: () => fetchTransferRecords(filters),
-      refetchInterval: DASHBOARD_MANUAL_ENTRY_REFETCH_INTERVAL_MS,
-      refetchIntervalInBackground: true,
     });
   },
   buildModel({

@@ -1,7 +1,4 @@
-import {
-  DASHBOARD_MANUAL_ENTRY_REFETCH_INTERVAL_MS,
-  createDashboardQueryOptions,
-} from "@/shared/api/dashboard-query-options";
+import { createDashboardQueryOptions } from "@/shared/api/dashboard-query-options";
 import {
   toOperationalDashboardFilters,
   type DashboardFilters,
@@ -40,8 +37,6 @@ export const milkSalesModuleDefinition = {
           milkBalanceRecords,
         };
       },
-      refetchInterval: DASHBOARD_MANUAL_ENTRY_REFETCH_INTERVAL_MS,
-      refetchIntervalInBackground: true,
     });
   },
   buildModel({ data, filters }) {
