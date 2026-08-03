@@ -1,8 +1,8 @@
 const MOSCOW_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const REFRESH_MINUTE_MS = 5 * 60 * 1000;
+const REFRESH_MINUTE_MS = 15 * 60 * 1000;
 
-const DASHBOARD_REFRESH_HOURS = [10, 14, 18] as const;
+const DASHBOARD_REFRESH_HOURS = Array.from({ length: 10 }, (_, index) => index + 9);
 
 function getMoscowDayStartMs(nowMs: number) {
   const moscowNow = new Date(nowMs + MOSCOW_UTC_OFFSET_MS);
