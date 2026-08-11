@@ -39,6 +39,7 @@ export type MilkSalesTableRow = {
   editableValueMetadata?: Record<string, ReportTableEditableValueMetadata>;
   rollingValueDependencies?: Record<string, ReportTableRollingValueDependency>;
   values: Record<string, number | null>;
+  periodTotal?: number | null;
 };
 
 export type MilkSalesDashboardModel = {

@@ -1,10 +1,9 @@
 import type { CowApiRecord } from "@/shared/domain/cow-record";
 import type { OperationalDashboardFilters } from "@/shared/domain/dashboard-filters";
-import type { MilkingApiRecord } from "@/shared/domain/milking-record";
 import { normalizeApiDate } from "@/shared/lib/date-normalization";
 import { buildDateColumns } from "@/shared/lib/date-range";
 import { buildDateValueRecord } from "@/shared/reporting/date-value-record";
-import { divideKnownValues } from "@/shared/reporting/metric-math";
+import { divideKnownValues, sumKnownValues } from "@/shared/reporting/metric-math";
 import type {
   MilkYieldOneCApiRecord,
   MilkYieldOneCDashboardModel,
@@ -86,20 +85,37 @@ function getMetricKey(sortGroup: string): MilkYieldOneCMetricKey | null {
   return definition?.key ?? null;
 }
 
-function sumKnownValues(values: Array<number | null | undefined>) {
-  const knownValues = values.filter((value): value is number => value != null);
+function calculateWeightedPeriodValue(input: {
+  dateColumns: readonly string[];
+  getNumerator: (dateColumn: string) => number | null;
+  getDenominator: (dateColumn: string) => number | null;
+}) {
+  const matched = input.dateColumns.flatMap((dateColumn) => {
+    const numerator = input.getNumerator(dateColumn);
+    const denominator = input.getDenominator(dateColumn);
 
-  if (knownValues.length === 0) {
-    return null;
-  }
+    if (
+      numerator == null ||
+      !Number.isFinite(numerator) ||
+      denominator == null ||
+      !Number.isFinite(denominator) ||
+      denominator <= 0
+    ) {
+      return [];
+    }
 
-  return knownValues.reduce((total, value) => total + value, 0);
+    return [{ numerator, denominator }];
+  });
+
+  return divideKnownValues(
+    sumKnownValues(matched.map(({ numerator }) => numerator)),
+    sumKnownValues(matched.map(({ denominator }) => denominator)),
+  );
 }
 
 export function buildMilkYieldOneCDashboardModel(
   filters: OperationalDashboardFilters & {
     records: readonly MilkYieldOneCApiRecord[];
-    milkingRecords: readonly MilkingApiRecord[];
     cowRecords: readonly CowApiRecord[];
   },
 ): MilkYieldOneCDashboardModel {
@@ -120,47 +136,60 @@ export function buildMilkYieldOneCDashboardModel(
     recordsByDateAndMetric.set(mapKey, values);
   }
 
-  const milkingCowsByDate = new Map<string, Array<number | null>>();
-
-  for (const record of filters.milkingRecords) {
-    if (record.farm !== filters.farm) {
-      continue;
-    }
-
-    const dateKey = normalizeApiDate(record.date);
-    const values = milkingCowsByDate.get(dateKey) ?? [];
-    values.push(record.cows);
-    milkingCowsByDate.set(dateKey, values);
-  }
-
-  const forageCowsByDate = new Map(
+  const cowRecordsByDate = new Map(
     filters.cowRecords
       .filter((record) => record.farm === filters.farm)
-      .map((record) => [normalizeApiDate(record.date), record.only_cows]),
+      .map((record) => [normalizeApiDate(record.date), record]),
   );
 
   function getRowValue(definition: MilkYieldOneCDefinition, dateColumn: string) {
     const totalMilk = sumKnownValues(recordsByDateAndMetric.get(`${dateColumn}|total`) ?? []);
 
     if (definition.key === "per_milk_cow") {
-      return divideKnownValues(totalMilk, sumKnownValues(milkingCowsByDate.get(dateColumn) ?? []));
+      return divideKnownValues(totalMilk, cowRecordsByDate.get(dateColumn)?.milk_cows ?? null);
     }
 
     if (definition.key === "per_forage_cow") {
-      return divideKnownValues(totalMilk, forageCowsByDate.get(dateColumn) ?? null);
+      return divideKnownValues(totalMilk, cowRecordsByDate.get(dateColumn)?.only_cows ?? null);
     }
 
     return sumKnownValues(recordsByDateAndMetric.get(`${dateColumn}|${definition.key}`) ?? []);
   }
 
-  const rows: MilkYieldOneCTableRow[] = ROW_DEFINITIONS.map((definition) => ({
-    key: definition.key,
-    label: definition.label,
-    unit: definition.unit,
-    level: definition.key === "per_milk_cow" || definition.key === "per_forage_cow" ? 1 : 0,
-    variant: definition.variant,
-    values: buildDateValueRecord(dateColumns, (dateColumn) => getRowValue(definition, dateColumn)),
-  }));
+  const rows: MilkYieldOneCTableRow[] = ROW_DEFINITIONS.map((definition) => {
+    const values = buildDateValueRecord(dateColumns, (dateColumn) =>
+      getRowValue(definition, dateColumn),
+    );
+    let periodTotal: number | null;
+
+    if (definition.key === "per_milk_cow") {
+      periodTotal = calculateWeightedPeriodValue({
+        dateColumns,
+        getNumerator: (dateColumn) =>
+          sumKnownValues(recordsByDateAndMetric.get(`${dateColumn}|total`) ?? []),
+        getDenominator: (dateColumn) => cowRecordsByDate.get(dateColumn)?.milk_cows ?? null,
+      });
+    } else if (definition.key === "per_forage_cow") {
+      periodTotal = calculateWeightedPeriodValue({
+        dateColumns,
+        getNumerator: (dateColumn) =>
+          sumKnownValues(recordsByDateAndMetric.get(`${dateColumn}|total`) ?? []),
+        getDenominator: (dateColumn) => cowRecordsByDate.get(dateColumn)?.only_cows ?? null,
+      });
+    } else {
+      periodTotal = sumKnownValues(dateColumns.map((dateColumn) => values[dateColumn]));
+    }
+
+    return {
+      key: definition.key,
+      label: definition.label,
+      unit: definition.unit,
+      level: definition.key === "per_milk_cow" || definition.key === "per_forage_cow" ? 1 : 0,
+      variant: definition.variant,
+      values,
+      periodTotal,
+    };
+  });
   const hasData = dateColumns.some((dateColumn) =>
     ROW_DEFINITIONS.some((definition) =>
       recordsByDateAndMetric.has(`${dateColumn}|${definition.key}`),

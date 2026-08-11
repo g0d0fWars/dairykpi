@@ -1,6 +1,7 @@
 import type {
   ReportTableEditableValueMetadata,
   ReportTableRollingValueDependency,
+  ReportTableValueCalculationKind,
   RowTone,
 } from "@/shared/reporting/table-config";
 
@@ -14,6 +15,7 @@ export type TabulatorRowData = {
   __areValuesEditable: boolean;
   __editableValueMetadata?: Record<string, ReportTableEditableValueMetadata>;
   __rollingValueDependencies?: Record<string, ReportTableRollingValueDependency>;
+  __valueCalculationKinds?: Record<string, ReportTableValueCalculationKind>;
 } & Record<string, unknown>;
 
 export type TabulatorCellComponent = {

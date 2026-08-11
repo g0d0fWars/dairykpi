@@ -1,5 +1,6 @@
 import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
 import { buildDailyMetricModel } from "@/shared/reporting/daily-metric-model";
+import { calculatePositivePeriodAverage } from "@/shared/reporting/period-summary";
 import { getHealthMetricsForFarm } from "./metric-definitions";
 import type { HealthApiRecord, HealthDashboardModel, HealthMetricKey } from "./types";
 
@@ -14,7 +15,7 @@ function getMetricValue(record: HealthApiRecord, metricKey: HealthMetricKey) {
 export function buildHealthDashboardModel(
   filters: DashboardFilters & { records: readonly HealthApiRecord[] },
 ): HealthDashboardModel {
-  return buildDailyMetricModel({
+  const model = buildDailyMetricModel({
     filters,
     records: filters.records,
     metrics: getHealthMetricsForFarm(filters.farm),
@@ -22,4 +23,15 @@ export function buildHealthDashboardModel(
     getRecordFarm: (record) => record.farm,
     getMetricValue,
   });
+
+  return {
+    ...model,
+    rows: model.rows.map((row) => ({
+      ...row,
+      periodTotal: calculatePositivePeriodAverage(
+        model.dateColumns.map((dateColumn) => row.values[dateColumn]),
+        true,
+      ),
+    })),
+  };
 }

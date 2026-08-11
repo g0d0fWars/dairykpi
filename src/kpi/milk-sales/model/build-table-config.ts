@@ -4,6 +4,11 @@ import type { MilkBalanceQueryFilters } from "../api/fetch-milk-balance-records"
 import type { MilkSalesDashboardModel } from "./types";
 
 const MILK_BALANCE_QUERY_KEY_PREFIX = ["milk-sales", "milk-balance"] as const;
+const PERIOD_TOTAL_COLUMN_ID = "period_total";
+
+function isPeriodSumRow(key: string) {
+  return key === "total-weight" || key === "premium-weight" || key.startsWith("sort-");
+}
 
 export function buildMilkBalanceQueryKey(filters: MilkBalanceQueryFilters) {
   return [
@@ -15,7 +20,7 @@ export function buildMilkBalanceQueryKey(filters: MilkBalanceQueryFilters) {
 }
 
 export function buildMilkSalesTableConfig(model: MilkSalesDashboardModel): ReportTableConfig {
-  return createDateMetricTableConfig({
+  const config = createDateMetricTableConfig({
     tableId: `dairy-milk-sales-${model.farm}`,
     loadingCopy: "Загружаем данные Реализации молока...",
     emptyTitle: model.emptyTitle,
@@ -32,7 +37,27 @@ export function buildMilkSalesTableConfig(model: MilkSalesDashboardModel): Repor
       areValuesEditable: false,
       editableValueMetadata: row.editableValueMetadata,
       rollingValueDependencies: row.rollingValueDependencies,
-      values: row.values,
+      valueCalculationKinds: {
+        [PERIOD_TOTAL_COLUMN_ID]: isPeriodSumRow(row.key) ? "sum" : "average",
+      },
+      values: {
+        ...row.values,
+        [PERIOD_TOTAL_COLUMN_ID]: row.periodTotal ?? null,
+      },
     })),
   });
+
+  return {
+    ...config,
+    columns: [
+      ...config.columns,
+      {
+        id: PERIOD_TOTAL_COLUMN_ID,
+        title: "Итого за период",
+        kind: "value",
+        align: "right",
+        widthPolicy: "summary",
+      },
+    ],
+  };
 }

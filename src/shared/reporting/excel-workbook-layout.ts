@@ -80,6 +80,10 @@ function createIndentedExcelLabel(label: string, level: number) {
   return `${" ".repeat(level * EXCEL_ROW_INDENT_SIZE)}${label}`;
 }
 
+function getExcelMetricValue(value: WorksheetRow[number] | undefined) {
+  return value === 0 ? null : (value ?? null);
+}
+
 export function buildReportWorkbookLayout({
   sheets,
   context,
@@ -118,7 +122,7 @@ export function buildReportWorkbookLayout({
         rows.length === startRow ? sheet.sheetName : null,
         createIndentedExcelLabel(row.label, row.level),
         row.unit,
-        ...valueColumns.map((column) => row.values[column.id] ?? null),
+        ...valueColumns.map((column) => getExcelMetricValue(row.values[column.id])),
       ]);
     }
 

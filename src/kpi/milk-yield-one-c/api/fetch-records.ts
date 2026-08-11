@@ -1,6 +1,5 @@
 import { createApiRecordGuard } from "@/shared/api/api-list-response";
 import { fetchApiList } from "@/shared/api/fetch-api-list";
-import { fetchMilkingRecords } from "@/shared/api/fetch-milking-records";
 import type { CowApiRecord } from "@/shared/domain/cow-record";
 import type { OperationalDashboardFilters } from "@/shared/domain/dashboard-filters";
 import type { MilkYieldOneCApiRecord } from "../model/types";
@@ -28,15 +27,13 @@ export async function fetchMilkYieldOneCDashboardRecords(
   filters: OperationalDashboardFilters,
   loadCowRecords: CowRecordsLoader,
 ) {
-  const [records, milkingRecords, cowRecords] = await Promise.all([
+  const [records, cowRecords] = await Promise.all([
     fetchMilkYieldOneCRecords(filters),
-    fetchMilkingRecords(filters),
     loadCowRecords(),
   ]);
 
   return {
     records,
-    milkingRecords,
     cowRecords,
   };
 }

@@ -1,5 +1,5 @@
-import type { ReportTableConfig, RowTone } from "@/shared/reporting/table-config";
 import { createDateMetricTableConfig } from "@/shared/reporting/date-metric-table-config";
+import type { ReportTableConfig, RowTone } from "@/shared/reporting/table-config";
 import type { MilkYieldDashboardModel, MilkYieldRowVariant } from "./types";
 
 function toRowTone(variant: MilkYieldRowVariant): RowTone {
@@ -18,8 +18,10 @@ function toRowTone(variant: MilkYieldRowVariant): RowTone {
   return "default";
 }
 
+const PERIOD_AVERAGE_COLUMN_ID = "period_average";
+
 export function buildMilkYieldTableConfig(model: MilkYieldDashboardModel): ReportTableConfig {
-  return createDateMetricTableConfig({
+  const config = createDateMetricTableConfig({
     tableId: `dairy-milk-yield-${model.farm}`,
     loadingCopy: "Загружаем данные Надоя...",
     emptyTitle: model.emptyTitle,
@@ -33,7 +35,33 @@ export function buildMilkYieldTableConfig(model: MilkYieldDashboardModel): Repor
       unit: row.unit,
       level: row.level,
       tone: toRowTone(row.variant),
-      values: row.values,
+      valueCalculationKinds:
+        row.key === "daily_delta"
+          ? undefined
+          : {
+              [PERIOD_AVERAGE_COLUMN_ID]:
+                row.key === "per_milk_cow" || row.key === "per_forage_cow"
+                  ? "weighted-average"
+                  : "average",
+            },
+      values: {
+        ...row.values,
+        [PERIOD_AVERAGE_COLUMN_ID]: row.periodAverage,
+      },
     })),
   });
+
+  return {
+    ...config,
+    columns: [
+      ...config.columns,
+      {
+        id: PERIOD_AVERAGE_COLUMN_ID,
+        title: "Итого за период",
+        kind: "value",
+        align: "right",
+        widthPolicy: "summary",
+      },
+    ],
+  };
 }

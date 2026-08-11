@@ -13,6 +13,8 @@ import {
   type DailyMetricDefinition,
 } from "@/shared/reporting/daily-metric-model";
 import { buildDateValueRecord } from "@/shared/reporting/date-value-record";
+import { sumKnownValues } from "@/shared/reporting/metric-math";
+import { calculatePositivePeriodAverage } from "@/shared/reporting/period-summary";
 import { buildDateRecordMap } from "@/shared/reporting/time-series";
 import type {
   CowSaleSummaryApiRecord,
@@ -158,6 +160,7 @@ function getMetricValue(record: CullingApiRecord, metricKey: CullingMetricKey) {
       return record[metricKey] ?? null;
     case "planned_cows":
     case "unplanned_cows":
+    case "cow_sales_one_c_total":
       return null;
     case "bulls_for_sale_balance":
       return record.bulls_for_sale_balance ?? null;
@@ -298,16 +301,46 @@ function buildCowSaleRows({
     (record) => record.date,
   );
 
-  return COW_SALE_METRICS.map((metric) => ({
-    ...metric,
-    unit: "гол",
-    level: 0,
-    variant: "section",
-    values: buildDateValueRecord(dateColumns, (dateColumn) => {
-      const record = recordMap.get(dateColumn);
-      return record?.[metric.key] ?? null;
+  return [
+    {
+      key: "cow_sales_one_c_total" as const,
+      label: "Реализация КРС 1С",
+      unit: "гол",
+      level: 0 as const,
+      variant: "section" as const,
+      values: buildDateValueRecord(dateColumns, (dateColumn) => {
+        const record = recordMap.get(dateColumn);
+        return record == null ? null : record.planned_cows + record.unplanned_cows;
+      }),
+    },
+    ...COW_SALE_METRICS.map((metric) => ({
+      ...metric,
+      unit: "гол",
+      level: 1 as const,
+      variant: "default" as const,
+      values: buildDateValueRecord(dateColumns, (dateColumn) => {
+        const record = recordMap.get(dateColumn);
+        return record?.[metric.key] ?? null;
+      }),
+    })),
+  ];
+}
+
+function addPeriodTotals(model: CullingDashboardModel): CullingDashboardModel {
+  return {
+    ...model,
+    rows: model.rows.map((row) => {
+      const periodValues = model.dateColumns.map((dateColumn) => row.values[dateColumn]);
+
+      return {
+        ...row,
+        periodTotal:
+          row.key === "bulls_for_sale_balance"
+            ? calculatePositivePeriodAverage(periodValues, true)
+            : sumKnownValues(periodValues),
+      };
     }),
-  }));
+  };
 }
 
 export function buildCullingDashboardModel(
@@ -322,22 +355,24 @@ export function buildCullingDashboardModel(
       isDateInRange(record.date, filters.dateFrom, filters.dateTo),
     );
 
-    return buildDailyMetricModel<
-      FarmName,
-      CullingApiRecord,
-      (typeof MEGAFARM_CULLING_METRICS)[number],
-      { variant: CullingRowVariant }
-    >({
-      filters,
-      records: displayRecords,
-      metrics: MEGAFARM_CULLING_METRICS,
-      getRecordDate: (record) => record.date,
-      getRecordFarm: (record) => record.farm,
-      getMetricValue: getMegafarmCullingMetricValue,
-      getRowExtra: (metric) => ({
-        variant: metric.variant,
+    return addPeriodTotals(
+      buildDailyMetricModel<
+        FarmName,
+        CullingApiRecord,
+        (typeof MEGAFARM_CULLING_METRICS)[number],
+        { variant: CullingRowVariant }
+      >({
+        filters,
+        records: displayRecords,
+        metrics: MEGAFARM_CULLING_METRICS,
+        getRecordDate: (record) => record.date,
+        getRecordFarm: (record) => record.farm,
+        getMetricValue: getMegafarmCullingMetricValue,
+        getRowExtra: (metric) => ({
+          variant: metric.variant,
+        }),
       }),
-    });
+    );
   }
 
   const operationalFilters: OperationalDashboardFilters = {
@@ -373,7 +408,7 @@ export function buildCullingDashboardModel(
   const cowSaleInsertIndex =
     model.rows.findIndex((row) => row.key === "culled_pregnant_heifer") + 1;
 
-  return {
+  return addPeriodTotals({
     ...model,
     hasData:
       model.hasData ||
@@ -389,5 +424,5 @@ export function buildCullingDashboardModel(
         dateColumns: model.dateColumns,
       }),
     ],
-  };
+  });
 }

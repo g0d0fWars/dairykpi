@@ -54,6 +54,7 @@ export type CullingMetricKey =
   | "culled_fresh_cows"
   | "culled_no_bred"
   | "culled_pregnant_heifer"
+  | "cow_sales_one_c_total"
   | "planned_cows"
   | "unplanned_cows"
   | "culled_heifers"
@@ -75,6 +76,7 @@ export type CullingTableRow = {
   editableValueMetadata?: Record<string, ReportTableEditableValueMetadata>;
   rollingValueDependencies?: Record<string, ReportTableRollingValueDependency>;
   values: Record<string, number | null>;
+  periodTotal?: number | null;
 };
 
 export type CullingDashboardModel = {

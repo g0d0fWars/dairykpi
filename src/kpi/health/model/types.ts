@@ -34,6 +34,7 @@ export type HealthTableRow = {
   unit: string;
   level: 0 | 1;
   values: Record<string, number | null>;
+  periodTotal: number | null;
 };
 
 export type HealthDashboardModel = {

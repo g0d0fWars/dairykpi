@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import { loadDashboardTabulator } from "@/shared/lib/load-dashboard-tabulator";
 import type { ReportTableConfig } from "@/shared/reporting/table-config";
 import { createTabulatorOptions } from "./create-tabulator-options";
+import { scrollTableToLatestColumn } from "./scroll-table-to-latest-column";
 import type { TableFilterState } from "./table-filter";
 
 type DashboardTabulatorConstructor = Awaited<ReturnType<typeof loadDashboardTabulator>>;
@@ -75,6 +76,7 @@ export function useTabulatorInstance({
   const previousConfigRef = useRef<ReportTableConfig | null>(null);
   const previousColumnsRef = useRef<readonly TabulatorColumnIdentity[] | null>(null);
   const previousDataRef = useRef<readonly TabulatorDataIdentity[] | null>(null);
+  const shouldScrollToLatestRef = useRef(false);
 
   useLayoutEffect(() => {
     let disposed = false;
@@ -85,18 +87,38 @@ export function useTabulatorInstance({
       previousConfigRef.current = null;
       previousColumnsRef.current = null;
       previousDataRef.current = null;
+      shouldScrollToLatestRef.current = false;
       return () => {
         disposed = true;
       };
     }
 
     const nextOptions = createTabulatorOptions(config, { tableFilter });
+    const scrollToLatestAfterRender = () => {
+      if (
+        shouldScrollToLatestRef.current &&
+        tableRef.current &&
+        scrollTableToLatestColumn(tableRef.current)
+      ) {
+        shouldScrollToLatestRef.current = false;
+      }
+    };
+    const scheduleScrollToLatestAfterRender = (remainingFrames = 12) => {
+      requestAnimationFrame(() => {
+        scrollToLatestAfterRender();
+
+        if (shouldScrollToLatestRef.current && remainingFrames > 1) {
+          scheduleScrollToLatestAfterRender(remainingFrames - 1);
+        }
+      });
+    };
 
     if (!instanceRef.current || shouldRecreateTabulator(previousConfigRef.current, config)) {
       instanceRef.current?.destroy();
       instanceRef.current = null;
       previousColumnsRef.current = null;
       previousDataRef.current = null;
+      shouldScrollToLatestRef.current = true;
 
       void loadDashboardTabulator().then((Tabulator) => {
         if (disposed || !tableRef.current) {
@@ -104,17 +126,24 @@ export function useTabulatorInstance({
         }
 
         instanceRef.current = new Tabulator(tableRef.current, nextOptions);
+        instanceRef.current.on("renderComplete", () => scheduleScrollToLatestAfterRender());
+        scheduleScrollToLatestAfterRender();
         previousConfigRef.current = config;
         previousColumnsRef.current = nextOptions.columns;
         previousDataRef.current = nextOptions.data;
       });
     } else {
       if (shouldResetTabulatorColumns(previousColumnsRef.current, nextOptions.columns)) {
+        shouldScrollToLatestRef.current = true;
         instanceRef.current.setColumns(nextOptions.columns);
       }
 
       if (shouldResetTabulatorData(previousDataRef.current, nextOptions.data)) {
         instanceRef.current.setData(nextOptions.data);
+      }
+
+      if (shouldScrollToLatestRef.current) {
+        scheduleScrollToLatestAfterRender();
       }
 
       previousConfigRef.current = config;
@@ -134,6 +163,7 @@ export function useTabulatorInstance({
       previousConfigRef.current = null;
       previousColumnsRef.current = null;
       previousDataRef.current = null;
+      shouldScrollToLatestRef.current = false;
     };
   }, []);
 }

@@ -1,4 +1,5 @@
 import type { FarmName } from "@/shared/domain/dashboard-filters";
+
 export type { ReproductionApiRecord } from "@/shared/domain/reproduction-record";
 
 export type ReproductionMetricKey =
@@ -30,6 +31,7 @@ export type ReproductionTableRow = {
   unit: string;
   level: 0 | 1;
   values: Record<string, number | null>;
+  periodTotal: number | null;
 };
 
 export type ReproductionDashboardModel = {

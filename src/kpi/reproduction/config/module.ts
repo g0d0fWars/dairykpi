@@ -8,7 +8,7 @@ import type { ReproductionDashboardModel } from "../model/types";
 
 export const reproductionModuleDefinition = {
   id: "reproduction",
-  title: "Репродукция стада",
+  title: "Воспроизводство стада",
   availability: "data" as const,
   createQuery(filters: DashboardFilters) {
     return createDashboardQueryOptions({

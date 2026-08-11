@@ -25,6 +25,7 @@ export type TransferTableRow = {
   unit: string;
   level: 0;
   values: Record<string, number | null>;
+  periodTotal: number | null;
 };
 
 export type TransferDashboardModel = {

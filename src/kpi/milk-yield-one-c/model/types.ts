@@ -25,6 +25,7 @@ export type MilkYieldOneCTableRow = {
   level: 0 | 1;
   variant: MilkYieldOneCRowVariant;
   values: Record<string, number | null>;
+  periodTotal: number | null;
 };
 
 export type MilkYieldOneCDashboardModel = {

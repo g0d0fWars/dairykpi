@@ -11,6 +11,7 @@ type CullingTableConfigBuildContext = {
 };
 
 const CULLING_QUERY_SCOPE = "culling";
+const PERIOD_TOTAL_COLUMN_ID = "period_total";
 
 function toRowTone(variant: CullingRowVariant): RowTone {
   if (variant === "section") {
@@ -44,7 +45,7 @@ export function buildCullingTableConfig(
 ): ReportTableConfig {
   const canEditBullsForSaleBalance = Boolean(context?.permissions.canEditBullsForSaleBalance);
 
-  return createDateMetricTableConfig({
+  const config = createDateMetricTableConfig({
     tableId: `dairy-culling-${model.farm}`,
     loadingCopy: "Загружаем данные Падежа / Реализации КРС...",
     emptyTitle: model.emptyTitle,
@@ -61,7 +62,13 @@ export function buildCullingTableConfig(
       areValuesEditable: row.key === "bulls_for_sale_balance" && canEditBullsForSaleBalance,
       editableValueMetadata: row.editableValueMetadata,
       rollingValueDependencies: row.rollingValueDependencies,
-      values: row.values,
+      valueCalculationKinds: {
+        [PERIOD_TOTAL_COLUMN_ID]: row.key === "bulls_for_sale_balance" ? "average" : "sum",
+      },
+      values: {
+        ...row.values,
+        [PERIOD_TOTAL_COLUMN_ID]: row.periodTotal ?? null,
+      },
     })),
     editableValue: {
       kind: "integer",
@@ -91,4 +98,18 @@ export function buildCullingTableConfig(
       },
     },
   });
+
+  return {
+    ...config,
+    columns: [
+      ...config.columns,
+      {
+        id: PERIOD_TOTAL_COLUMN_ID,
+        title: "Итого за период",
+        kind: "value",
+        align: "right",
+        widthPolicy: "summary",
+      },
+    ],
+  };
 }

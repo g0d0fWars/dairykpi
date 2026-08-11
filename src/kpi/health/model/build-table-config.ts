@@ -1,9 +1,11 @@
-import type { ReportTableConfig } from "@/shared/reporting/table-config";
 import { createDateMetricTableConfig } from "@/shared/reporting/date-metric-table-config";
+import type { ReportTableConfig } from "@/shared/reporting/table-config";
 import type { HealthDashboardModel } from "./types";
 
+const PERIOD_TOTAL_COLUMN_ID = "period_total";
+
 export function buildHealthTableConfig(model: HealthDashboardModel): ReportTableConfig {
-  return createDateMetricTableConfig({
+  const config = createDateMetricTableConfig({
     tableId: `dairy-health-${model.farm}`,
     loadingCopy: "Загружаем данные Здоровья стада...",
     emptyTitle: model.emptyTitle,
@@ -16,7 +18,27 @@ export function buildHealthTableConfig(model: HealthDashboardModel): ReportTable
       unit: row.unit,
       level: row.level,
       tone: row.level === 0 ? "section" : "default",
-      values: row.values,
+      valueCalculationKinds: {
+        [PERIOD_TOTAL_COLUMN_ID]: "average",
+      },
+      values: {
+        ...row.values,
+        [PERIOD_TOTAL_COLUMN_ID]: row.periodTotal,
+      },
     })),
   });
+
+  return {
+    ...config,
+    columns: [
+      ...config.columns,
+      {
+        id: PERIOD_TOTAL_COLUMN_ID,
+        title: "Итого за период",
+        kind: "value",
+        align: "right",
+        widthPolicy: "summary",
+      },
+    ],
+  };
 }

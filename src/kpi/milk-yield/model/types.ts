@@ -1,4 +1,5 @@
 import type { OperationalFarmName } from "@/shared/domain/dashboard-filters";
+
 export type { CowApiRecord } from "@/shared/domain/cow-record";
 export type {
   AdditionalMilkingApiRecord,
@@ -37,6 +38,7 @@ export type MilkYieldTableRow = {
   level: 0 | 1;
   variant: MilkYieldRowVariant;
   values: Record<string, number | null>;
+  periodAverage: number | null;
 };
 
 export type MilkYieldDashboardModel = {

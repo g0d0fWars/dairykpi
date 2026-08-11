@@ -21,6 +21,7 @@ export type HerdTableRow = {
   unit: string;
   level: 0 | 1;
   values: Record<string, number | null>;
+  periodAverage: number | null;
 };
 
 export type HerdDashboardModel = {

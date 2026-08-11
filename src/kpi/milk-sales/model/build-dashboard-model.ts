@@ -4,6 +4,8 @@ import type { ReproductionApiRecord } from "@/shared/domain/reproduction-record"
 import { normalizeApiDate } from "@/shared/lib/date-normalization";
 import { buildDateColumns } from "@/shared/lib/date-range";
 import { buildDateValueRecord } from "@/shared/reporting/date-value-record";
+import { sumKnownValues } from "@/shared/reporting/metric-math";
+import { calculatePositivePeriodAverage } from "@/shared/reporting/period-summary";
 import type { MilkForCalvesOneCApiRecord } from "@/kpi/milk-yield/model/types";
 import type { MilkBalanceApiRecord } from "../api/fetch-milk-balance-records";
 import { buildMilkBalanceRow, isPremiumSortGroup } from "./build-milk-balance-row";
@@ -113,6 +115,14 @@ function getSortGroupLabel(sortGroup: string) {
   return sortGroup;
 }
 
+function isUnsortedMilk(sortGroup: string) {
+  return getSortGroupLabel(sortGroup) === "Несортовое";
+}
+
+function isPeriodSumRow(row: MilkSalesTableRow) {
+  return row.key === "total-weight" || row.key === "premium-weight" || row.key.startsWith("sort-");
+}
+
 function slugifySortGroup(sortGroup: string) {
   const translit: Record<string, string> = {
     а: "a",
@@ -197,7 +207,7 @@ export function buildMilkSalesDashboardModel(
     new Set(
       visibleFarmRecords
         .map((record) => record.sort_group)
-        .filter((sortGroup) => !isPremiumSortGroup(sortGroup)),
+        .filter((sortGroup) => !isPremiumSortGroup(sortGroup) && !isUnsortedMilk(sortGroup)),
     ),
   ).sort((left, right) => {
     const leftLabel = getSortGroupLabel(left);
@@ -276,7 +286,7 @@ export function buildMilkSalesDashboardModel(
       key: `sort-${slugifySortGroup(label)}-weight`,
       label,
       unit: "кг",
-      level: 0,
+      level: 1,
       variant: "default",
       values: buildDateValueRecord(dateColumns, (dateColumn) => {
         return weightByDateAndSort.get(`${dateColumn}|${sortGroup}`) ?? null;
@@ -294,6 +304,15 @@ export function buildMilkSalesDashboardModel(
     dateColumns,
     hasData,
     emptyTitle: hasData ? null : `Нет данных для МТК ${filters.farm} по выбранному периоду`,
-    rows,
+    rows: rows.map((row) => {
+      const periodValues = dateColumns.map((dateColumn) => row.values[dateColumn]);
+
+      return {
+        ...row,
+        periodTotal: isPeriodSumRow(row)
+          ? sumKnownValues(periodValues)
+          : calculatePositivePeriodAverage(periodValues, false),
+      };
+    }),
   };
 }

@@ -5,6 +5,7 @@ import type {
   ReportTableRollingValueDependency,
   ReportTableRow,
   ReportTableValue,
+  ReportTableValueCalculationKind,
   RowTone,
 } from "./table-config";
 
@@ -17,6 +18,7 @@ export type DateMetricTableConfigRow = {
   areValuesEditable?: boolean;
   editableValueMetadata?: Record<string, ReportTableEditableValueMetadata>;
   rollingValueDependencies?: Record<string, ReportTableRollingValueDependency>;
+  valueCalculationKinds?: Record<string, ReportTableValueCalculationKind>;
   values: Record<string, ReportTableValue>;
 };
 

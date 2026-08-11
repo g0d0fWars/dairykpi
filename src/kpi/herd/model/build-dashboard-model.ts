@@ -11,6 +11,7 @@ import type {
   HerdTableRow,
   HerdTrendChartData,
 } from "./types";
+import { calculateHerdPeriodAverage } from "./period-average";
 
 const HERD_METRICS: Array<DailyMetricDefinition<HerdMetricKey, 0 | 1>> = [
   { key: "total_cows", label: "Поголовье КРС-всего", unit: "гол", level: 0 },
@@ -31,7 +32,7 @@ const HERD_COMPOSITION_METRICS: HerdCompositionMetricKey[] = HERD_METRICS.map(
 export function buildHerdDashboardModel(
   filters: DashboardFilters & { records: readonly CowApiRecord[] },
 ): HerdDashboardModel {
-  return buildDailyMetricModel({
+  const model = buildDailyMetricModel({
     filters,
     records: filters.records,
     metrics: HERD_METRICS,
@@ -40,6 +41,16 @@ export function buildHerdDashboardModel(
     getMetricValue: (record, metricKey) => record[metricKey] ?? null,
     createEmptyTitle: (farm) => `Нет данных для МТК ${farm} за выбранный период`,
   });
+
+  return {
+    ...model,
+    rows: model.rows.map((row) => ({
+      ...row,
+      periodAverage: calculateHerdPeriodAverage(
+        model.dateColumns.map((dateColumn) => row.values[dateColumn]),
+      ),
+    })),
+  };
 }
 
 function findFirstPositiveValueDateIndex(row: HerdTableRow, dateColumns: string[]) {

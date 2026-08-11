@@ -1,5 +1,7 @@
 import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
 import { buildDailyMetricModel } from "@/shared/reporting/daily-metric-model";
+import { sumKnownValues } from "@/shared/reporting/metric-math";
+import { calculatePositivePeriodAverage } from "@/shared/reporting/period-summary";
 import { getReproductionMetricsForFarm } from "./metric-definitions";
 import type {
   ReproductionApiRecord,
@@ -76,7 +78,7 @@ function getMetricValue(record: ReproductionApiRecord, metricKey: ReproductionMe
 export function buildReproductionDashboardModel(
   filters: DashboardFilters & { records: readonly ReproductionApiRecord[] },
 ): ReproductionDashboardModel {
-  return buildDailyMetricModel({
+  const model = buildDailyMetricModel({
     filters,
     records: filters.records,
     metrics: getReproductionMetricsForFarm(filters.farm),
@@ -84,4 +86,18 @@ export function buildReproductionDashboardModel(
     getRecordFarm: (record) => record.farm,
     getMetricValue: (record, metricKey) => getMetricValue(record, metricKey) ?? null,
   });
+
+  return {
+    ...model,
+    rows: model.rows.map((row) => ({
+      ...row,
+      periodTotal:
+        row.unit === "%"
+          ? calculatePositivePeriodAverage(
+              model.dateColumns.map((dateColumn) => row.values[dateColumn]),
+              false,
+            )
+          : sumKnownValues(model.dateColumns.map((dateColumn) => row.values[dateColumn])),
+    })),
+  };
 }

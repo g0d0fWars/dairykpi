@@ -1,9 +1,11 @@
-import type { ReportTableConfig } from "@/shared/reporting/table-config";
 import { createDateMetricTableConfig } from "@/shared/reporting/date-metric-table-config";
+import type { ReportTableConfig } from "@/shared/reporting/table-config";
 import type { HerdDashboardModel } from "./types";
 
+const PERIOD_AVERAGE_COLUMN_ID = "period_average";
+
 export function buildHerdTableConfig(model: HerdDashboardModel): ReportTableConfig {
-  return createDateMetricTableConfig({
+  const config = createDateMetricTableConfig({
     tableId: `dairy-herd-${model.farm}`,
     loadingCopy: "Загружаем данные Поголовья...",
     emptyTitle: model.emptyTitle,
@@ -16,7 +18,27 @@ export function buildHerdTableConfig(model: HerdDashboardModel): ReportTableConf
       unit: row.unit,
       level: row.level,
       tone: row.level === 0 ? "section" : "default",
-      values: row.values,
+      valueCalculationKinds: {
+        [PERIOD_AVERAGE_COLUMN_ID]: "average",
+      },
+      values: {
+        ...row.values,
+        [PERIOD_AVERAGE_COLUMN_ID]: row.periodAverage,
+      },
     })),
   });
+
+  return {
+    ...config,
+    columns: [
+      ...config.columns,
+      {
+        id: PERIOD_AVERAGE_COLUMN_ID,
+        title: "Итого за период",
+        kind: "value",
+        align: "right",
+        widthPolicy: "summary",
+      },
+    ],
+  };
 }

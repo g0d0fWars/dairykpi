@@ -2,8 +2,10 @@ import { createDateMetricTableConfig } from "@/shared/reporting/date-metric-tabl
 import type { ReportTableConfig } from "@/shared/reporting/table-config";
 import type { TransferDashboardModel } from "./types";
 
+const PERIOD_TOTAL_COLUMN_ID = "period_total";
+
 export function buildTransferTableConfig(model: TransferDashboardModel): ReportTableConfig {
-  return createDateMetricTableConfig({
+  const config = createDateMetricTableConfig({
     tableId: `dairy-transfer-${model.farm}`,
     loadingCopy: "Загружаем данные трансфера...",
     emptyTitle: model.emptyTitle,
@@ -16,7 +18,27 @@ export function buildTransferTableConfig(model: TransferDashboardModel): ReportT
       unit: row.unit,
       level: row.level,
       tone: "default",
-      values: row.values,
+      valueCalculationKinds: {
+        [PERIOD_TOTAL_COLUMN_ID]: "sum",
+      },
+      values: {
+        ...row.values,
+        [PERIOD_TOTAL_COLUMN_ID]: row.periodTotal,
+      },
     })),
   });
+
+  return {
+    ...config,
+    columns: [
+      ...config.columns,
+      {
+        id: PERIOD_TOTAL_COLUMN_ID,
+        title: "Итого за период",
+        kind: "value",
+        align: "right",
+        widthPolicy: "summary",
+      },
+    ],
+  };
 }

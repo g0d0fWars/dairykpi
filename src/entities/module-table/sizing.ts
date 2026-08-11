@@ -22,6 +22,11 @@ const COLUMN_SIZING: Record<ColumnWidthPolicy, ColumnSizing> = {
     minWidth: 92,
     maxWidth: 92,
   },
+  summary: {
+    width: 152,
+    minWidth: 152,
+    maxWidth: 152,
+  },
 };
 
 export function getColumnSizing(policy: ColumnWidthPolicy) {

@@ -36,7 +36,6 @@ export const milkYieldOneCModuleDefinition = {
 
     return buildMilkYieldOneCDashboardModel({
       records: data?.records ?? [],
-      milkingRecords: data?.milkingRecords ?? [],
       cowRecords: data?.cowRecords ?? [],
       ...operationalFilters,
     });

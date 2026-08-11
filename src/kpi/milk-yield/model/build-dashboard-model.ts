@@ -1,5 +1,5 @@
-import type { OperationalDashboardFilters } from "@/shared/domain/dashboard-filters";
 import { addDays, format, parseISO } from "date-fns";
+import type { OperationalDashboardFilters } from "@/shared/domain/dashboard-filters";
 import { normalizeApiDate } from "@/shared/lib/date-normalization";
 import { buildDateColumns } from "@/shared/lib/date-range";
 import { buildDateValueRecord } from "@/shared/reporting/date-value-record";
@@ -8,11 +8,11 @@ import type {
   AdditionalMilkingApiRecord,
   CowApiRecord,
   MilkForCalvesOneCApiRecord,
+  MilkingApiRecord,
   MilkYieldDashboardModel,
   MilkYieldMetricKey,
   MilkYieldRowVariant,
   MilkYieldTableRow,
-  MilkingApiRecord,
   ReproductionApiRecord,
 } from "./types";
 
@@ -340,6 +340,51 @@ function getPreviousDateColumn(dateColumn: string) {
   return format(addDays(parseISO(dateColumn), -1), "yyyy-MM-dd");
 }
 
+function calculatePositivePeriodAverage(
+  values: readonly (number | null | undefined)[],
+  roundToInteger: boolean,
+) {
+  const positiveValues = values.filter(
+    (value): value is number => value != null && Number.isFinite(value) && value > 0,
+  );
+
+  if (positiveValues.length === 0) {
+    return null;
+  }
+
+  const average = positiveValues.reduce((total, value) => total + value, 0) / positiveValues.length;
+  return roundToInteger ? Math.round(average) : roundMetric(average);
+}
+
+function calculateWeightedPeriodValue(input: {
+  dateColumns: readonly string[];
+  getNumerator: (dateColumn: string) => number | null;
+  getDenominator: (dateColumn: string) => number | null;
+}) {
+  const matched = input.dateColumns.flatMap((dateColumn) => {
+    const numerator = input.getNumerator(dateColumn);
+    const denominator = input.getDenominator(dateColumn);
+
+    if (
+      numerator == null ||
+      !Number.isFinite(numerator) ||
+      numerator <= 0 ||
+      denominator == null ||
+      !Number.isFinite(denominator) ||
+      denominator <= 0
+    ) {
+      return [];
+    }
+
+    return [{ numerator, denominator }];
+  });
+
+  return divideKnownValues(
+    sumKnownValues(matched.map(({ numerator }) => numerator)),
+    sumKnownValues(matched.map(({ denominator }) => denominator)),
+  );
+}
+
 export function buildMilkYieldDashboardModel(
   filters: OperationalDashboardFilters & {
     milkingRecords: readonly MilkingApiRecord[];
@@ -369,13 +414,8 @@ export function buildMilkYieldDashboardModel(
     DMB_NUMBERS.some((dmbNumber) => contextMap.get(dateColumn)?.dmbRecords[dmbNumber]),
   );
 
-  const rows: MilkYieldTableRow[] = MILK_YIELD_ROW_DEFINITIONS.map((definition) => ({
-    key: definition.key,
-    label: definition.label,
-    unit: definition.unit,
-    level: definition.level,
-    variant: definition.variant,
-    values: buildDateValueRecord(dateColumns, (dateColumn, index) => {
+  const rows: MilkYieldTableRow[] = MILK_YIELD_ROW_DEFINITIONS.map((definition) => {
+    const values = buildDateValueRecord(dateColumns, (dateColumn, index) => {
       const previousMetricDateColumn =
         index > 0
           ? (dateColumns[index - 1] ?? getPreviousDateColumn(dateColumn))
@@ -388,8 +428,40 @@ export function buildMilkYieldDashboardModel(
         grossDailyTotals.get(previousMetricDateColumn) ?? null,
         milkForCalvesByDate.get(dateColumn) ?? null,
       );
-    }),
-  }));
+    });
+    let periodAverage: number | null;
+
+    if (definition.key === "daily_delta") {
+      periodAverage = null;
+    } else if (definition.key === "per_milk_cow") {
+      periodAverage = calculateWeightedPeriodValue({
+        dateColumns,
+        getNumerator: (dateColumn) => grossDailyTotals.get(dateColumn) ?? null,
+        getDenominator: (dateColumn) => getTotalDmbCows(contextMap.get(dateColumn)),
+      });
+    } else if (definition.key === "per_forage_cow") {
+      periodAverage = calculateWeightedPeriodValue({
+        dateColumns,
+        getNumerator: (dateColumn) => grossDailyTotals.get(dateColumn) ?? null,
+        getDenominator: (dateColumn) => contextMap.get(dateColumn)?.cowRecord?.only_cows ?? null,
+      });
+    } else {
+      periodAverage = calculatePositivePeriodAverage(
+        dateColumns.map((dateColumn) => values[dateColumn]),
+        definition.unit === "гол",
+      );
+    }
+
+    return {
+      key: definition.key,
+      label: definition.label,
+      unit: definition.unit,
+      level: definition.level,
+      variant: definition.variant,
+      values,
+      periodAverage,
+    };
+  });
 
   return {
     farm: filters.farm,

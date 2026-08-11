@@ -2,6 +2,7 @@ import type { DashboardFilters } from "@/shared/domain/dashboard-filters";
 import { normalizeApiDate } from "@/shared/lib/date-normalization";
 import { buildDateColumns } from "@/shared/lib/date-range";
 import { buildDateValueRecord } from "@/shared/reporting/date-value-record";
+import { sumKnownValues } from "@/shared/reporting/metric-math";
 import type { TransferApiRecord, TransferDashboardModel, TransferMetricKey } from "./types";
 
 type TransferFarmCode = "arsh" | "nar" | "serd" | "megaf";
@@ -123,17 +124,22 @@ export function buildTransferDashboardModel(
   const recordsByDate = new Map(
     filters.records.map((record) => [normalizeApiDate(record.date), record] as const),
   );
-  const rows = getFarmScopedTransferMetrics(filters.farm).map((definition) => ({
-    key: definition.key,
-    label: definition.label,
-    unit: definition.unit,
-    level: 0 as const,
-    values: buildDateValueRecord(dateColumns, (dateColumn) => {
+  const rows = getFarmScopedTransferMetrics(filters.farm).map((definition) => {
+    const values = buildDateValueRecord(dateColumns, (dateColumn) => {
       const record = recordsByDate.get(dateColumn);
 
       return record ? record[definition.key] : null;
-    }),
-  }));
+    });
+
+    return {
+      key: definition.key,
+      label: definition.label,
+      unit: definition.unit,
+      level: 0 as const,
+      values,
+      periodTotal: sumKnownValues(dateColumns.map((dateColumn) => values[dateColumn])),
+    };
+  });
   const hasData = filters.records.length > 0;
 
   return {

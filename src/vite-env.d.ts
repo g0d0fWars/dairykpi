@@ -6,6 +6,7 @@ declare module "tabulator-tables" {
     constructor(element: HTMLElement, options?: unknown);
     clearFilter(includeHeaderFilters?: boolean): void;
     destroy(): void;
+    on(event: string, callback: (...args: unknown[]) => void): void;
     setColumns(columns: unknown): void;
     setData(data: unknown): void;
     setFilter(field: string, type: string, value: string): void;

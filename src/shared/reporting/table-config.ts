@@ -1,6 +1,7 @@
 export type RowTone = "default" | "section" | "emphasis" | "highlight";
-export type ColumnWidthPolicy = "label" | "unit" | "metric";
+export type ColumnWidthPolicy = "label" | "unit" | "metric" | "summary";
 export type ReportTableValue = number | string | null;
+export type ReportTableValueCalculationKind = "average" | "sum" | "weighted-average";
 export type ReportTableEditableValueKind = "integer";
 
 export type ReportTableRollingValueDependency = {
@@ -51,6 +52,7 @@ export type ReportTableRow = {
   areValuesEditable?: boolean;
   editableValueMetadata?: Record<string, ReportTableEditableValueMetadata>;
   rollingValueDependencies?: Record<string, ReportTableRollingValueDependency>;
+  valueCalculationKinds?: Record<string, ReportTableValueCalculationKind>;
   values: Record<string, ReportTableValue>;
 };
 

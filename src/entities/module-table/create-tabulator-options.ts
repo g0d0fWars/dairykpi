@@ -1,19 +1,16 @@
-import {
-  getIndent,
-  getLabelToneClassName,
-  getRowToneClassName,
-} from "./formatters";
-import { formatMetricValue } from "./format-metric-value";
+import type { ReportTableColumn, ReportTableConfig } from "@/shared/reporting/table-config";
+import { commitEditableValue, integerNumberEditor, isEditableValueCell } from "./editable-value";
+import { formatMetricCell } from "./format-metric-cell";
+import { getMetricCellTooltip } from "./format-metric-value";
+import { getIndent, getLabelToneClassName, getRowToneClassName } from "./formatters";
+import { recalculateRollingEditableValues } from "./rolling-values";
 import { getColumnSizing } from "./sizing";
 import {
   doesReportTableRowMatchFilter,
   doesReportTableValueMatchFilter,
   type TableFilterState,
 } from "./table-filter";
-import { commitEditableValue, integerNumberEditor, isEditableValueCell } from "./editable-value";
-import { recalculateRollingEditableValues } from "./rolling-values";
 import type { TabulatorEditedCellComponent, TabulatorRowData } from "./tabulator-types";
-import type { ReportTableColumn, ReportTableConfig } from "@/shared/reporting/table-config";
 
 const ROW_TONE_CLASSES = [
   "report-table-row-section",
@@ -26,6 +23,7 @@ const STATIC_COLUMN_HEADER_OPTIONS = {
 const VALUE_COLUMN_HEADER_OPTIONS = {
   headerSort: false,
 } as const;
+const DATE_COLUMN_ID_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 type CreateTabulatorOptionsInput = {
   tableFilter?: TableFilterState;
@@ -49,6 +47,7 @@ function buildTabulatorRows(
       __areValuesEditable: Boolean(row.areValuesEditable),
       __editableValueMetadata: row.editableValueMetadata,
       __rollingValueDependencies: row.rollingValueDependencies,
+      __valueCalculationKinds: row.valueCalculationKinds,
       ...row.values,
     }));
 }
@@ -130,6 +129,9 @@ export function createTabulatorOptions(
   const valueColumnIds = config.columns
     .filter((column) => column.kind === "value")
     .map((column) => column.id);
+  const dateColumnIds = valueColumnIds.filter((columnId) => DATE_COLUMN_ID_PATTERN.test(columnId));
+  const periodDateFrom = dateColumnIds[0];
+  const periodDateTo = dateColumnIds.at(-1);
 
   return {
     data: buildTabulatorRows(config, input),
@@ -198,8 +200,19 @@ export function createTabulatorOptions(
           ...VALUE_COLUMN_HEADER_OPTIONS,
           ...sizing,
           ...buildEditableValueColumnOptions(config, column.id, valueColumnIds),
-          formatter: (cell: { getValue: () => string | number | null | undefined }) =>
-            formatMetricValue(cell.getValue()),
+          formatter: (cell: {
+            getData: () => TabulatorRowData;
+            getElement: () => HTMLElement;
+            getValue: () => string | number | null | undefined;
+          }) => {
+            const value = cell.getValue();
+            const calculationKind = cell.getData().__valueCalculationKinds?.[column.id];
+            const tooltipContext = DATE_COLUMN_ID_PATTERN.test(column.id)
+              ? { date: column.id }
+              : { dateFrom: periodDateFrom, dateTo: periodDateTo };
+            cell.getElement().title = getMetricCellTooltip(value, calculationKind, tooltipContext);
+            return formatMetricCell(value, calculationKind);
+          },
         };
       }),
   };
